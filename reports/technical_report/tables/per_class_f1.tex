@@ -1,0 +1,18 @@
+% F1-score par geste et par modèle
+\begin{table}[H]
+\centering
+\small
+\caption{F1-score par geste et par modèle sur les 50 images de test de chaque classe (\texttt{participant\_03}).}
+\label{tab:per_class_f1}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Geste & M1 & M2 & M3 & M4 (final) & Support \\
+\midrule
+\texttt{fist}         & 0,7634 & 0,8305 & 0,7424 & 0,7967 & 50 \\
+\texttt{one\_finger}  & 0,7478 & 0,8077 & 0,8000 & 0,8421 & 50 \\
+\texttt{two\_fingers} & 0,6286 & 0,8511 & 0,9032 & 0,9293 & 50 \\
+\texttt{open\_hand}   & 0,7013 & 0,9691 & 0,9899 & \textbf{1,0000} & 50 \\
+\texttt{thumbs\_up}   & 0,5556 & 0,7816 & 0,4242 & 0,6988 & 50 \\
+\bottomrule
+\end{tabular}
+\end{table}

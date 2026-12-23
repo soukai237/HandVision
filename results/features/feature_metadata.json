@@ -1,0 +1,61 @@
+{
+  "classes": [
+    "fist",
+    "one_finger",
+    "two_fingers",
+    "open_hand",
+    "thumbs_up"
+  ],
+  "num_samples": 750,
+  "num_participants": 3,
+  "shapes": {
+    "X_pixels": [
+      750,
+      4096
+    ],
+    "X_hog": [
+      750,
+      1764
+    ],
+    "y": [
+      750
+    ],
+    "participants": [
+      750
+    ],
+    "image_paths": [
+      750
+    ]
+  },
+  "dtypes": {
+    "X_pixels": "float64",
+    "X_hog": "float64",
+    "y": "int64",
+    "participants": "<U14",
+    "image_paths": "<U39"
+  },
+  "feature_dims": {
+    "pixels": 4096,
+    "hog": 1764
+  },
+  "feature_params": {
+    "pixels": {
+      "normalization": "pixel / 255.0",
+      "image_size": 64
+    },
+    "hog": {
+      "orientations": 9,
+      "pixels_per_cell": [
+        8,
+        8
+      ],
+      "cells_per_block": [
+        2,
+        2
+      ],
+      "block_norm": "L2-Hys"
+    }
+  },
+  "dataset_fingerprint": "5997f79f0978d62eb8871631dcd8e636d7ddffbb37894851aa7c063d9599dbd7",
+  "created_at": "2026-12-21T20:26:54+00:00"
+}

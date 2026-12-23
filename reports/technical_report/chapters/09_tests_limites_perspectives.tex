@@ -1,0 +1,96 @@
+% Chapitre 9 — Tests, limites et perspectives
+\chapter{Tests, limites et perspectives}
+\label{chap:tests}
+
+Ce chapitre présente la validation automatisée du code, discute les limites du système au regard des résultats réels, puis propose des perspectives de progression. Il distingue ce qui est effectivement vérifié par les tests et les données de ce qui relève d'une extrapolation ou d'un travail futur.
+
+\section{Tests unitaires et validation automatisée}
+\label{sec:tests_unitaires}
+
+\subsection{Organisation et résultat de la suite}
+
+La suite de tests est écrite avec \texttt{pytest} et organisée en sept fichiers thématiques accompagnés d'un \file{conftest.py} commun. Elle totalise 130 tests. Lors de la vérification finale du 21 décembre 2026, la commande \texttt{python -m pytest -q} a produit le résultat réel suivant : \texttt{130 passed in 27.67s}, sans échec ni test ignoré. Le tableau~\ref{tab:test_suite} répartit les tests par fichier et résume les principaux contrôles exercés.
+
+\input{tables/test_suite}
+
+Les tests couvrent l'ensemble des modules exécutables du projet :
+
+\begin{itemize}
+  \item \textbf{Prétraitement et segmentation (27 tests).} Validation des dimensions et de la ROI, conversion en niveaux de gris et flou, différence avec l'arrière-plan, seuillage, ouverture et fermeture morphologiques, sélection du plus grand contour et seuil d'aire, coupe de l'avant-bras dans plusieurs orientations et configurations de contact, normalisation $64 \times 64$, contrôles qualité de collecte, rendu du panneau d'étapes et erreurs de caméra.
+  \item \textbf{Caractéristiques (16 tests).} Dimensions exactes des vecteurs pixels (4\,096) et HOG (1\,764), paramètres du HOG, parcours déterministe du dataset, calcul de l'empreinte SHA-256, alignement des deux matrices et des vecteurs associés, sauvegarde et rechargement, génération des visualisations HOG et interface en ligne de commande.
+  \item \textbf{Entraînement (10 tests).} Séparation stricte par participant, rejet des configurations avec fuite de participants, construction des quatre modèles et de leurs hyperparamètres, contenu des métadonnées, copie du modèle final M4, contrôle du chargement et de la prédiction, utilisation du cache conditionnée par l'empreinte.
+  \item \textbf{Évaluation (15 tests).} Cohérence du protocole de séparation, recalcul indépendant des métriques, production et structure des 30 livrables d'évaluation, matrices de confusion et figures, sélection des exemples d'erreurs, déterminisme et interface en ligne de commande.
+  \item \textbf{Application temps réel (22 tests).} Stabilisation sur cinq prédictions avec seuil de trois voix, déclenchement unique d'une commande et réarmement, absence de main sans appel au classifieur, mesure de FPS, panneaux de statut et de commandes, tableau de bord $1300 \times 660$ et interface en ligne de commande.
+  \item \textbf{Collecte (36 tests).} Nommage des sessions, calcul d'IoU et refus des quasi-doublons, refus des segmentations invalides, reprise d'une collecte, validation complète du dataset, réponses aux invites interactives et interface en ligne de commande.
+  \item \textbf{Interface et sauvegarde (4 tests).} Translittération ASCII des libellés, rendu des panneaux texte et enregistrement d'une capture PNG sous un nom unique.
+\end{itemize}
+
+\subsection{Validation du dataset et des artefacts}
+
+La commande \texttt{python collect\_data.py --check} confirme l'état final du dataset : 750 images sur 750 attendues, toutes valides, aucun avertissement et le verdict \texttt{CONFORME (0 erreur(s), 0 avertissement(s))}. Les contrôles incluent le format et le type des images, la présence des 50 images par geste et par participant, les deux sessions par participant et l'absence de doublon. L'analyse complémentaire des empreintes SHA-256 de contenu confirme que les 750 images sont distinctes. Les métadonnées des modèles et des caractéristiques référencent la même empreinte de dataset, ce qui assure la cohérence entre données, matrices et modèles évalués.
+
+\subsection{Portée et limites des tests}
+
+Les 130 tests valident la logique logicielle : calculs d'image, contrôles de protocole, structure des artefacts, règles de stabilisation et de commande, gestion des erreurs. Ils ne constituent pas une validation physique ou ergonomique du système. Aucun journal systématique de tests physiques avec plusieurs utilisateurs, plusieurs distances ou plusieurs éclairages n'a été trouvé dans les artefacts du projet. De plus, la qualité de la reconnaissance en conditions réelles n'est mesurée que sur les 250 images du participant de test réservé ; les 27,67~s de la suite concernent le temps d'exécution des tests, pas une performance de reconnaissance. Ces distinctions limitent la portée des garanties apportées par les tests.
+
+\section{Limites du système}
+\label{sec:limites}
+
+Les limites suivantes se déduisent directement des résultats, du code et des conditions expérimentales.
+
+\subsection{Limites du dataset et de la généralisation}
+
+Le dataset comporte 750 images issues de seulement trois participants, dans un même contexte d'acquisition (une webcam, un fond calibré, un éclairage de bureau). Le test porte sur un unique participant et 250 images. L'intervalle de confiance de Wilson à 95\,\% de l'exactitude de M4 est $[80{,}71\,;\,89{,}41]\,\%$ : la performance réelle sur une population plus large est donc entourée d'une incertitude notable, et le test de McNemar ne met pas en évidence de différence significative entre M4 ($85{,}60\,\%$) et M2 ($84{,}80\,\%$, $p=0{,}8238$). Le protocole ne mesure qu'une généralisation à une personne inconnue dans un contexte donné, pas une robustesse inter-populations.
+
+La répartition entre sessions est déséquilibrée (416 images en \texttt{s01}, 334 en \texttt{s02}) et les effectifs par geste et par session varient de 18 à 32 images. Chez le participant de test, l'exactitude de M4 chute de $90{,}14\,\%$ en \texttt{s01} à $79{,}63\,\%$ en \texttt{s02}, avec un rappel de \cls{thumbs_up} de $36{,}0\,\%$ en \texttt{s02} contre $80{,}0\,\%$ en \texttt{s01}. Ces écarts montrent que la variabilité de présentation d'un geste n'est pas entièrement absorbée par la normalisation et le descripteur HOG. Enfin, le dataset ne contient que cinq gestes statiques ; aucune classe de rejet n'est apprise et l'absence de main est traitée uniquement par la segmentation.
+
+\subsection{Limites de la chaîne de vision}
+
+La segmentation repose sur un arrière-plan statique calibré manuellement et sur un seuil global fixe $T=30$. Un changement d'éclairage, une ombre, un reflet ou un objet déplacé dans la ROI produit une différence non nulle et peut créer un faux contour ou déformer la silhouette. Le code ne prévoit pas de recalibrage automatique : l'utilisateur doit appuyer sur \texttt{b} avec la main retirée.
+
+La chaîne ne retient qu'un seul contour, le plus grand, et suppose donc une seule main. La morphologie $3 \times 3$ préserve les doigts fins mais ne nettoie que les défauts de petite taille. La coupe de l'avant-bras est une heuristique géométrique qui n'est appliquée que si le masque touche le bord de la ROI en une seule zone de contact ; une main touchant le bord ou un contact multiple laisse la silhouette non coupée. Les contrôles qualité (remplissage entre $3\,\%$ et $90\,\%$, marge de bord de 2~pixels, rapport de contact) sont utilisés pendant la collecte pour refuser les mauvaises images, mais pas dans l'application temps réel, qui accepte toute silhouette détectée. Enfin, la normalisation conserve le rapport d'aspect sans rotation ni recalage d'orientation : une main très inclinée reste inclinée dans la silhouette $64 \times 64$.
+
+\subsection{Limites des modèles et de l'évaluation}
+
+Les quatre modèles partagent les mêmes 500 images d'entraînement et les mêmes hyperparamètres, fixés a priori. Il n'y a ni validation croisée, ni recherche d'hyperparamètres, ni ajustement des seuils de décision. Ce choix rend l'évaluation honnête et reproductible, mais il ne dit pas si de meilleurs réglages seraient possibles : le couple HOG + SVM est limité ici par la représentation (cellules $8 \times 8$, 9 orientations non signées) et par la variabilité des silhouettes.
+
+Le modèle final M4 est le plus exact en moyenne, mais 20 de ses 36 erreurs sont des \cls{thumbs_up} prédits \cls{fist}, et le rappel de \cls{thumbs_up} n'est que de $58\,\%$. La classe \cls{fist} souffre symétriquement d'une précision faible ($67{,}12\,\%$) car elle absorbe ces erreurs. Le modèle M2, plus rapide ($2{,}02$~ms contre $3{,}31$~ms) et proche en exactitude, illustre un compromis différent ; l'écart entre M4 et M2 n'est pas significatif sur ce test. Par ailleurs, le temps d'inférence mesure uniquement l'extraction des caractéristiques et la prédiction sur silhouettes déjà segmentées, sur une seule machine et en une seule passe : il ne représente ni la latence complète de la chaîne, ni la variabilité entre machines.
+
+\subsection{Limites de l'application temps réel}
+
+La confirmation d'un geste exige cinq prédictions consécutives, soit un délai incompressible d'au moins cinq frames après l'apparition de la main, et le seuil de trois voix peut retarder davantage la confirmation en cas de prédictions instables. Le lissage est un vote majoritaire sans modèle de transition : il ne reconnaît pas les gestes dynamiques (mouvements, trajectoires, gestes composés) et ne exploite pas la continuité temporelle au-delà de la fenêtre de cinq images. Les commandes sont uniquement affichées, horodatées et historisées : elles ne pilotent aucun logiciel externe. Enfin, aucun test physique systématique n'a été journalisé ; les six captures réelles attestent le fonctionnement des cinq commandes dans une session, mais ne remplacent pas une campagne de tests utilisateurs.
+
+\subsection{Limites documentaires}
+
+Certains documents historiques du projet sont en retard par rapport à l'état vérifié : le README racine présente encore le dataset, les modèles et les résultats comme « à produire », mentionne Windows 11 et un plafond de remplissage de $85\,\%$ au lieu de $90\,\%$ ; \file{dataset/README.md} et \file{dataset/duplicates_report.csv} ne correspondent plus au dataset final ; la section finale de \file{results/metrics/evaluation_summary.md} comporte des champs non renseignés ; les anciens rapports \file{rapport_technique.md} et \file{rapport_technique.docx} contiennent des états dépassés. Ce rapport s'appuie exclusivement sur l'état vérifié du code, des données et des résultats, et les écarts sont inventoriés dans \file{AUDIT_PROJET.md}. Le tableau~\ref{tab:limits_perspectives} synthétise les limites principales et les perspectives associées.
+
+\input{tables/limits_perspectives}
+
+\section{Perspectives}
+\label{sec:perspectives}
+
+Les perspectives se répartissent en cinq axes, du recueil des données jusqu'à l'utilisation réelle.
+
+\subsection{Enrichir le dataset et renforcer le protocole}
+
+La priorité est d'augmenter le nombre de participants et la diversité des conditions : tailles de main, orientations du bras, distances variables, éclairages variés, arrière-plans différents, plusieurs sessions par participant avec des effectifs équilibrés. Un dataset de plusieurs dizaines de participants permettrait une validation croisée par participant (par exemple\ \emph{leave-one-participant-out}) dans laquelle chaque personne est testée après entraînement sur toutes les autres. Avec les trois participants actuels, une validation croisée à trois plis produirait 750 prédictions de test au lieu de 250 et réduirait la variance des estimations ; elle ne remplacerait pas l'évaluation principale sur \texttt{participant\_03}, qui doit rester réservée tant que le modèle final est fixé a priori.
+
+\subsection{Améliorer la chaîne de vision}
+
+Plusieurs évolutions sont compatibles avec une démarche entièrement classique : estimation et mise à jour adaptative de l'arrière-plan, normalisation d'éclairage, comparaison systématique de seuils (fixe, Otsu, adaptatif) et de noyaux morphologiques, rejet en temps réel des silhouettes de qualité insuffisante, suivi de plusieurs contours, recalage en rotation par moments d'image ou analyse en composantes principales. La coupe de l'avant-bras pourrait être comparée à d'autres heuristiques de poignet, et son effet sur l'exactitude mesuré sur le même protocole de test.
+
+\subsection{Explorer d'autres représentations et classifieurs classiques}
+
+Sans sortir du cadre des méthodes classiques, on pourrait tester des variantes du HOG (cellules $4 \times 4$, orientations signées, blocs sans recouvrement), des descripteurs de forme globaux ou locaux (moments de Hu, descripteurs de Fourier, points de contour), une réduction de dimension (ACP ou analyse discriminante linéaire) et d'autres classifieurs (SVM linéaire, machines à vecteurs de support avec réglage emboîté des hyperparamètres sur l'entraînement, forêts aléatoires). Une option de rejet fondée sur un score de confiance pourrait éviter de déclencher une commande lorsque la silhouette est ambiguë. Toute comparaison devra être menée avec le même protocole strict et idéalement sur plusieurs plis par participant.
+
+\subsection{Faire évoluer l'application temps réel}
+
+L'application gagnerait à rendre la taille de la fenêtre de stabilisation et le nombre de votes configurables, à intégrer de véritables actions système (commandes multimédia, navigation) une fois le taux d'erreur jugé acceptable, à journaliser les tests utilisateurs et à mesurer la latence complète de bout en bout, de la capture à l'affichage. Une étude d'utilisabilité avec plusieurs participants, évaluant le temps de prise en main, le taux de faux déclenchements et la gêne liée à la calibration, apporterait une validation complémentaire aux métriques de classification. La reconnaissance de gestes dynamiques constituerait une étape ultérieure nécessitant des séquences temporelles et des modèles adaptés.
+
+\subsection{Consolider l'ingénierie et la documentation}
+
+Enfin, l'intégration continue (exécution automatique des 130 tests et mesure de la couverture), les tests matériels automatisés lorsque la webcam est disponible, la mise à jour des documents historiques et la suppression des fichiers obsolètes amélioreraient la maintenabilité. Le présent rapport et son outil de génération de figures constituent une base reproductible ; les champs signalés comme manquants sur la page de couverture et listés en annexe~D devront être complétés avant le dépôt officiel.
+
+\section{Synthèse}
+
+Les 130 tests unitaires et le contrôle du dataset confirment la cohérence et la reproductibilité de l'implémentation. Les limites principales sont la taille et la diversité du dataset, la dépendance à un arrière-plan calibré, la confusion récurrente entre \cls{thumbs_up} et \cls{fist}, l'absence de validation croisée et l'absence de journal de tests physiques. Ces limites n'invalident pas les résultats obtenus dans leur cadre expérimental ; elles en circonscrivent la portée et tracent des perspectives claires pour passer d'un prototype de mini-projet à un système plus robuste.

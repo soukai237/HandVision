@@ -1,0 +1,21 @@
+% Champs absents des sources et traitement dans le rapport
+\begin{table}[H]
+\centering
+\small
+\caption{Informations absentes des sources du projet, traitement retenu dans ce rapport et justifications.}
+\label{tab:placeholders}
+\begin{tabularx}{\textwidth}{@{}L{3.2cm}L{4.6cm}Y@{}}
+\toprule
+Information & État dans les sources vérifiées & Traitement dans le rapport \\
+\midrule
+Membres du groupe (« Réalisé par ») & Noms absents de tous les fichiers de code, documents et résultats & Trois lignes \placeholder{Nom Prénom} sur la page de couverture ; métadonnées PDF « Groupe de mini-projet (noms à compléter) ». Aucun nom n'est inventé. \\
+Encadrant(e) (« Encadré par ») & Nom absent des sources & \placeholder{Nom et prénom de l'enseignant(e)} sur la page de couverture. \\
+Année universitaire & Non explicitement indiquée ; les données, modèles, évaluations et captures portent la date du 21 décembre 2026 & Mention « 2026--2027 » accompagnée de \placeholder{à confirmer}, car le 21 décembre 2026 appartient à l'année universitaire 2026--2027. \\
+Dépôt Git et liens privés (dataset, modèles) & Aucun dossier \file{.git} dans le dossier de travail ; aucune URL de dépôt ou de partage privé dans les sources & Aucun lien n'est inventé ; ces liens sont signalés comme absents dans cette annexe et à ajouter avant le dépôt officiel. \\
+Identité des participants & Anonymisée dans le code et les dossiers (\texttt{participant\_01} à \texttt{participant\_03}) & Aucune identité réelle n'est recherchée ni mentionnée ; les identifiants anonymes sont conservés. \\
+Commandes réelles & L'interface affiche, horodate et historise les commandes ; aucun pilotage externe n'est codé & Les commandes sont décrites comme simulées dans l'interface, conformément au code. \\
+Tests physiques & Aucun journal systématique de tests physiques avec utilisateurs n'a été trouvé & Absence signalée dans les limites ; les captures réelles et les 130 tests unitaires sont les seules validations rapportées. \\
+Documents historiques obsolètes & Le README racine, \file{dataset/README.md}, \file{dataset/duplicates_report.csv}, \file{results/metrics/evaluation_summary.md} (section finale) et les anciens rapports contiennent des états ou valeurs dépassés & Ces documents ne sont pas utilisés comme source de vérité ; l'état vérifié est décrit dans le rapport et consigné dans \file{AUDIT_PROJET.md}. \\
+\bottomrule
+\end{tabularx}
+\end{table}

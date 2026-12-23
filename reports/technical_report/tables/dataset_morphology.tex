@@ -1,0 +1,21 @@
+% Statistiques morphologiques des silhouettes réelles
+\begin{table}[H]
+\centering
+\small
+\caption{Statistiques descriptives des 750 silhouettes réelles (50 images par geste et par participant). Le taux de remplissage est la proportion de pixels blancs dans l'image $64 \times 64$ ; le rectangle englobant et l'aire blanche sont exprimés en pixels de la silhouette normalisée.}
+\label{tab:dataset_morphology}
+\begin{tabularx}{\textwidth}{@{}L{2.6cm}*{5}{Z}@{}}
+\toprule
+Geste & Remplissage moyen (\%) & Écart-type (pt) & Min--max (\%) & Largeur $w$ moyenne (px) & Hauteur $h$ moyenne (px) \\
+\midrule
+\texttt{fist}         & 57,72 & 6,22 & 36,96--72,53 & $55,9 \pm 6,8$ & $61,7 \pm 5,0$ \\
+\texttt{one\_finger}  & 34,58 & 5,74 & 25,17--61,65 & $43,8 \pm 12,5$ & $57,2 \pm 11,9$ \\
+\texttt{two\_fingers} & 34,07 & 5,62 & 25,17--57,57 & $46,4 \pm 10,6$ & $59,5 \pm 10,4$ \\
+\texttt{open\_hand}   & 38,25 & 3,78 & 26,98--50,49 & $49,3 \pm 6,6$ & $63,3 \pm 3,0$ \\
+\texttt{thumbs\_up}   & 45,62 & 6,81 & 31,13--71,22 & $52,1 \pm 9,4$ & $61,7 \pm 4,7$ \\
+\bottomrule
+\end{tabularx}
+
+\smallskip
+{\footnotesize\itshape Aire blanche moyenne (px) : \texttt{fist} 2\,364 ; \texttt{one\_finger} 1\,416 ; \texttt{two\_fingers} 1\,396 ; \texttt{open\_hand} 1\,567 ; \texttt{thumbs\_up} 1\,868.\par}
+\end{table}

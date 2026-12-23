@@ -1,0 +1,52 @@
+% Acronymes, sigles et conventions
+\clearpage
+\chapter*{Acronymes et abréviations}
+\addcontentsline{toc}{chapter}{Acronymes et abréviations}
+
+\begin{small}
+\renewcommand{\arraystretch}{1.02}
+\begin{longtable}{@{}L{2.5cm}L{13.0cm}@{}}
+\toprule
+\textbf{Sigle} & \textbf{Signification} \\
+\midrule
+\endfirsthead
+\toprule
+\textbf{Sigle} & \textbf{Signification} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+BGR & Bleu--Vert--Rouge : ordre des canaux couleur utilisé par OpenCV \\
+ENIAD & École Nationale de l'Intelligence Artificielle et du Digital (Berkane) \\
+FN & Faux négatif (\textit{False Negative}) \\
+FP & Faux positif (\textit{False Positive}) \\
+FPS & Images par seconde (\textit{Frames Per Second}) \\
+HOG & Histogramme des orientations des gradients (\textit{Histogram of Oriented Gradients}) \\
+IoU & Intersection sur union (\textit{Intersection over Union}) \\
+JSON & \textit{JavaScript Object Notation} \\
+k-NN & $k$ plus proches voisins (\textit{$k$-Nearest Neighbours}) \\
+L2-Hys & Normalisation euclidienne avec écrêtage (\textit{L2-norm, clipped}) \\
+M1--M4 & Les quatre configurations de modèles comparées dans ce rapport \\
+NPY & Format de tableau NumPy (\texttt{.npy}) \\
+OvO & Un contre un (\textit{One-versus-One}) \\
+OvR & Un contre le reste (\textit{One-versus-Rest}) \\
+PNG & \textit{Portable Network Graphics} \\
+RBF & Noyau à base radiale (\textit{Radial Basis Function}) \\
+ROI & Région d'intérêt (\textit{Region of Interest}) \\
+SHA-256 & Fonction de hachage cryptographique de 256 bits \\
+SVM & Machine à vecteurs de support (\textit{Support Vector Machine}) \\
+TN & Vrai négatif (\textit{True Negative}) \\
+TP & Vrai positif (\textit{True Positive}) \\
+UTC & Temps universel coordonné (\textit{Coordinated Universal Time}) \\
+\bottomrule
+\end{longtable}
+\end{small}
+
+\vspace{0.4cm}
+\section*{Conventions de lecture}
+\begin{itemize}
+  \item Les valeurs expérimentales sont celles effectivement produites par les scripts du projet le 21 décembre 2026 ; les pourcentages sont affichés avec deux décimales et les scores dans $[0,1]$ avec quatre décimales, sauf mention contraire.
+  \item Dans les tableaux, \texttt{fist}, \texttt{one\_finger}, \texttt{two\_fingers}, \texttt{open\_hand} et \texttt{thumbs\_up} désignent les cinq classes de gestes dans l'ordre défini par \file{config.py}. Les abréviations F, I, D, O et T peuvent être utilisées dans les matrices de confusion.
+  \item Les chemins de fichiers sont relatifs à la racine du projet. Les noms des participants (\texttt{participant\_01} à \texttt{participant\_03}) sont des identifiants anonymes.
+  \item Les champs encadrés en orange \placeholder{texte} signalent une information absente des sources du projet et à compléter avant le dépôt.
+\end{itemize}

@@ -1,0 +1,18 @@
+% Artefacts de modèles réellement produits
+\begin{table}[H]
+\centering
+\small
+\caption{Artefacts de modèles réellement entraînés et sauvegardés dans \file{models/} (taille des fichiers \texttt{.joblib}, compressés avec \texttt{joblib.dump(..., compress=3)}).}
+\label{tab:model_artifacts}
+\begin{tabularx}{\textwidth}{@{}L{3.8cm}L{2.9cm}C{2.3cm}Y C{1.8cm}@{}}
+\toprule
+Modèle & Configuration & Taille (octets) & Contenu appris & Horodatage UTC \\
+\midrule
+M1 & Pixels + k-NN & 267\,322 & 500 exemples mémorisés & 20:32:41 \\
+M2 & Pixels + SVM RBF & 235\,532 & 416 vecteurs de support & 20:32:41 \\
+M3 & HOG + k-NN & 593\,035 & 500 exemples mémorisés & 20:32:42 \\
+M4 & HOG + SVM RBF & 498\,903 & 412 vecteurs de support & 20:32:42 \\
+\file{final_model.joblib} & copie de M4 & 498\,903 & identique à M4 & 20:32:42 \\
+\bottomrule
+\end{tabularx}
+\end{table}

@@ -1,0 +1,65 @@
+% Page de couverture
+\begin{titlepage}
+\thispagestyle{empty}
+
+\begin{tikzpicture}[remember picture,overlay]
+  \fill[eniadblue] (current page.north west) rectangle ([yshift=-2.1cm]current page.north east);
+  \fill[eniadteal] ([yshift=-2.1cm]current page.north west) rectangle ([yshift=-2.22cm]current page.north east);
+  \node[anchor=center, text=white, font=\sffamily\bfseries\large] at ([yshift=-0.82cm]current page.north) {UNIVERSITÉ MOHAMMED PREMIER};
+  \node[anchor=center, text=white, font=\sffamily\small] at ([yshift=-1.45cm]current page.north) {ENIAD Berkane --- Module : Vision Artificielle};
+  \fill[eniadblue] (current page.south west) rectangle ([yshift=0.45cm]current page.south east);
+  \fill[eniadteal] ([yshift=0.45cm]current page.south west) rectangle ([yshift=0.52cm]current page.south east);
+\end{tikzpicture}
+
+\vspace*{0.45cm}
+
+\begin{center}
+  {\color{eniadblue}\sffamily\bfseries\Large Université Mohammed Premier}\\[2pt]
+  {\color{eniadblue}\sffamily\bfseries\Large ENIAD Berkane}\\[3pt]
+  {\color{muted}\sffamily Module : Vision Artificielle}
+
+  \vspace{1.15cm}
+
+  {\color{eniadteal}\sffamily\bfseries\Large Mini-projet de Vision artificielle}\\[0.45cm]
+  {\color{rulegray}\rule{12cm}{0.8pt}}\\[0.55cm]
+
+  {\sffamily\bfseries\fontsize{25}{30}\selectfont
+   Reconnaissance de gestes\\[3pt]
+   de la main en temps réel}\\[0.55cm]
+
+  {\itshape\large
+   Segmentation par soustraction de fond, descripteurs HOG et pixels bruts,\\
+   classifieurs k-NN et SVM}\\[0.35cm]
+
+  {\color{rulegray}\rule{12cm}{0.8pt}}
+\end{center}
+
+\vspace{0.85cm}
+
+\begin{tcolorbox}[enhanced, colback=lightgray, colframe=rulegray, boxrule=0.6pt, arc=2mm, width=0.88\textwidth, center, left=8mm, right=8mm, top=4mm, bottom=4mm]
+\centering
+{\sffamily\bfseries\color{eniadblue} Réalisé par}\\[5pt]
+\placeholder{Nom Prénom 1}\\[3pt]
+\placeholder{Nom Prénom 2}\\[3pt]
+\placeholder{Nom Prénom 3}
+
+\vspace{7pt}
+{\color{rulegray}\rule{8cm}{0.4pt}}
+\vspace{5pt}
+
+{\sffamily\bfseries\color{eniadblue} Encadré par}\\[5pt]
+\placeholder{Nom et prénom de l'enseignant(e)}
+\end{tcolorbox}
+
+\vfill
+
+\begin{center}
+  {\sffamily\large Année universitaire : \textbf{2026--2027} \placeholder{à confirmer}}\\[14pt]
+  {\small\color{muted} Les noms des membres du groupe, le nom de l'encadrant(e) et l'année universitaire\\
+  ne figurent pas dans les documents sources du projet ; ils sont donc signalés\\
+  explicitement comme champs à compléter avant le dépôt.}\\[12pt]
+  {\small\sffamily\color{muted} Version du rapport : 23 décembre 2026}
+\end{center}
+
+\vspace*{0.55cm}
+\end{titlepage}

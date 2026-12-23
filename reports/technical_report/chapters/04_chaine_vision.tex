@@ -1,0 +1,259 @@
+% Chapitre 4 — Chaîne de vision et implémentation
+\chapter{Chaîne de vision et implémentation}
+\label{chap:vision}
+
+Ce chapitre décrit pas à pas la chaîne de vision réellement implémentée dans \file{preprocessing.py}, de l'acquisition webcam à la silhouette normalisée. Chaque étape est reliée à sa fonction Python, à ses paramètres et aux contrôles effectués. Les captures réelles du panneau d'étapes, produites par l'outil de collecte, illustrent le comportement de la chaîne sur des images du projet.
+
+\section{Vue d'ensemble du pipeline}
+
+La figure~\ref{fig:pipeline_diagram} présente l'enchaînement des opérations pour une ROI. La chaîne est entièrement déterministe : aucune étape n'utilise d'aléa, d'apprentissage profond ou de détecteur pré-entraîné. Les paramètres par défaut sont ceux de \file{config.py} : ROI $(170,90,300,300)$ dans une image $640 \times 480$, flou gaussien $5 \times 5$, seuil $30$, noyau morphologique $3 \times 3$, aire minimale $1\,000$ pixels, taille de sortie $64 \times 64$.
+
+\begin{figure}[H]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[font=\scriptsize]
+  % Colonnes
+  \def\cA{-5.25}
+  \def\cB{-1.75}
+  \def\cC{1.75}
+  \def\cD{5.25}
+  % Ligne 1 (gauche -> droite)
+  \node[box, text width=2.95cm, minimum height=1.02cm] (a1) at (\cA,3.10) {Frame webcam\\BGR $640\times480$};
+  \node[box, text width=2.95cm, minimum height=1.02cm] (a2) at (\cB,3.10) {ROI $300\times300$\\slicing NumPy};
+  \node[box, text width=2.95cm, minimum height=1.02cm] (a3) at (\cC,3.10) {Niveaux de gris\\flou gaussien $5\times5$};
+  \node[box, text width=2.95cm, minimum height=1.02cm] (a4) at (\cD,3.10) {Différence absolue\\$|I-B|$ avec fond calibré};
+  % Ligne 2 (droite -> gauche)
+  \node[box, text width=2.95cm, minimum height=1.02cm] (b4) at (\cD,1.10) {Seuillage binaire\\$D>30\Rightarrow 255$};
+  \node[box, text width=2.95cm, minimum height=1.02cm] (b3) at (\cC,1.10) {Ouverture\\noyau $3\times3$};
+  \node[box, text width=2.95cm, minimum height=1.02cm] (b2) at (\cB,1.10) {Fermeture\\noyau $3\times3$};
+  \node[box, text width=2.95cm, minimum height=1.02cm] (b1) at (\cA,1.10) {Plus grand contour\\aire $\ge 1\,000$ px};
+  % Ligne 3 (gauche -> droite)
+  \node[box, text width=2.95cm, minimum height=1.02cm] (c1) at (\cA,-0.90) {Coupe de l'avant-bras\\$1{,}4\,R$ si un seul contact};
+  \node[box, text width=2.95cm, minimum height=1.02cm] (c2) at (\cB,-0.90) {Ré-extraction\\du plus grand contour};
+  \node[box, text width=2.95cm, minimum height=1.02cm] (c3) at (\cC,-0.90) {Normalisation\\$64\times64$ centrée};
+  \node[accentbox, text width=2.95cm, minimum height=1.02cm] (c4) at (\cD,-0.90) {Silhouette binaire\\pixels 4\,096 / HOG 1\,764};
+
+  \draw[arrow] (a1) -- (a2);
+  \draw[arrow] (a2) -- (a3);
+  \draw[arrow] (a3) -- (a4);
+  \draw[arrow] (a4) -- (b4);
+  \draw[arrow] (b4) -- (b3);
+  \draw[arrow] (b3) -- (b2);
+  \draw[arrow] (b2) -- (b1);
+  \draw[arrow] (b1) -- (c1);
+  \draw[arrow] (c1) -- (c2);
+  \draw[arrow] (c2) -- (c3);
+  \draw[arrow] (c3) -- (c4);
+
+  \node[font=\scriptsize, text=muted, align=center, text width=15cm] at (0,-1.85) {Si aucun contour suffisant : \texttt{hand\_detected = False}, \texttt{silhouette = None}. Contrôles de collecte : aire, remplissage $[0{,}03\,;\,0{,}90]$, marge de bord $2$ px, rapport de contact $[0{,}5\,;\,2{,}2]$.};
+\end{tikzpicture}}
+\caption{Chaîne de segmentation et de normalisation appliquée à chaque ROI. Les flèches indiquent l'ordre effectif des opérations dans \file{preprocessing.py}.}
+\label{fig:pipeline_diagram}
+\end{figure}
+
+\section{Acquisition webcam et extraction de la ROI}
+
+\subsection{Ouverture de la caméra}
+
+La fonction \texttt{open\_camera} ouvre la webcam d'indice \texttt{CAMERA\_INDEX} (0 par défaut) et demande une résolution cible $640 \times 480$. Sous Windows, elle tente d'abord le backend DirectShow (\texttt{cv2.CAP\_DSHOW}), puis bascule sur le backend par défaut si l'ouverture échoue. Une exception \texttt{CameraError} est levée avec un message explicite si aucune caméra ne s'ouvre. La fonction \texttt{read\_camera\_frame} lit une image, vérifie que la lecture a réussi et la redimensionne si nécessaire en $640 \times 480$ avec \texttt{INTER\_AREA}. Cette normalisation de la résolution garantit que les coordonnées de la ROI restent valides quel que soit le mode de la caméra.
+
+\subsection{Région d'intérêt}
+
+La ROI est définie dans \file{config.py} par le quadruplet $(x,y,w,h) = (170,90,300,300)$. La fonction \texttt{extract\_roi} vérifie les dimensions et les bornes, puis retourne la vue NumPy
+\begin{equation}
+  \texttt{frame}[90:390,\;170:470],
+  \label{eq:roi_slice}
+\end{equation}
+c'est-à-dire un tableau $300 \times 300 \times 3$. L'extraction est réalisée avant tout dessin : le rectangle vert affiché dans l'application est ajouté ensuite sur une copie de l'image par \texttt{draw\_roi}, afin de ne jamais contaminer les pixels traités. La ROI est centrée horizontalement dans l'image ($170 + 300 + 170 = 640$) et occupe la partie centrale en hauteur ($90$ pixels en haut, $90$ en bas).
+
+\section{Calibration de l'arrière-plan}
+\label{sec:calibration}
+
+La référence d'arrière-plan est obtenue par \texttt{calibrate\_background(roi\_bgr)}. Elle applique exactement la même fonction de prétraitement que la ROI courante, \texttt{preprocess\_gray\_roi} : conversion en niveaux de gris puis flou gaussien $5 \times 5$. Le résultat est une image 2D de taille $300 \times 300$ stockée en mémoire pendant la session. Dans l'application, la touche \texttt{b} déclenche cette calibration ; elle doit être pressée alors que la main est retirée de la ROI. La calibration réinitialise aussi l'historique de stabilisation et réarme les commandes.
+
+Tant qu'aucun arrière-plan n'est disponible, \texttt{process\_roi} lève une \texttt{PreprocessingError} et l'application n'effectue ni segmentation ni classification : le panneau d'étapes affiche « En attente de calibration » et l'image annotée montre la ROI en orange. Ce comportement évite d'interpréter une différence avec un fond non défini. La même fonction de prétraitement étant utilisée des deux côtés, la différence $|I-B|$ est nulle en l'absence de main et de changement d'éclairage.
+
+\section{Prétraitement en niveaux de gris}
+
+La fonction \texttt{preprocess\_gray\_roi} vérifie que la ROI est bien une image BGR \texttt{uint8} non vide et que le noyau de flou est un entier impair positif. Elle applique :
+\begin{enumerate}
+  \item \texttt{cv2.cvtColor(roi, cv2.COLOR\_BGR2GRAY)} pour convertir les trois canaux en une image de niveaux de gris ;
+  \item \texttt{cv2.GaussianBlur(gray, (5,5), 0)} pour lisser le bruit haute fréquence.
+\end{enumerate}
+Le flou réduit les variations pixel à pixel dues au capteur et à la texture du fond, au prix d'un léger adoucissement des contours des doigts. Le noyau $5 \times 5$ est un compromis fixé dans la configuration ; le code accepte aussi un noyau $3 \times 3$ pour les tests ou des comparaisons.
+
+\section{Différence avec l'arrière-plan et seuillage}
+
+\subsection{Différence absolue}
+
+La fonction \texttt{compute\_difference} vérifie que les deux images prétraitées sont des tableaux 2D de mêmes dimensions, les convertit en \texttt{uint8} si besoin, puis calcule
+\begin{equation}
+  D = \texttt{cv2.absdiff}(I_g, B).
+  \label{eq:code_absdiff}
+\end{equation}
+Cette opération est purement pixel à pixel. Elle est sensible à toute différence d'intensité entre la ROI courante et l'arrière-plan : main, mais aussi ombre, mouvement du fond, variation de luminosité ou reflet.
+
+\subsection{Seuillage binaire}
+
+La fonction \texttt{threshold\_difference} vérifie que la différence est une image 2D non vide et que le seuil appartient à $[0,255]$, puis applique \texttt{cv2.threshold} avec le type \texttt{THRESH\_BINARY} :
+\begin{equation}
+  M_0(x,y) =
+  \begin{cases}
+    255 & \text{si } D(x,y) > T,\\
+    0   & \text{sinon},
+  \end{cases}
+  \qquad T = 30.
+  \label{eq:code_threshold}
+\end{equation}
+Le masque $M_0$ est binaire (\{0,255\}). Le choix d'un seuil modéré permet de détecter une main peu contrastée par rapport au fond, mais laisse passer du bruit lorsque l'éclairage varie légèrement. Ce bruit est traité par l'étape morphologique suivante.
+
+\section{Nettoyage morphologique}
+
+La fonction \texttt{clean\_mask} applique successivement une ouverture et une fermeture avec un élément structurant rectangulaire $3 \times 3$ :
+\begin{equation}
+  M_1 = \left(M_0 \circ E\right) \bullet E,
+  \qquad E = \texttt{getStructuringElement(MORPH\_RECT, (3,3))}.
+  \label{eq:code_morph}
+\end{equation}
+L'ouverture supprime les pixels isolés et les petites excroissances ; la fermeture rebouche les petits trous internes et lisse les contours. Le code ci-dessous est l'extrait réel de \file{preprocessing.py}.
+
+\begin{lstlisting}[language=Python, numbers=left]
+def clean_mask(mask_binary: np.ndarray, kernel_size: int = config.MORPH_KERNEL) -> np.ndarray:
+    """Nettoie le masque binaire : ouverture (bruit) puis fermeture (trous)."""
+    mask = _validate_binary_mask(mask_binary, "Le masque binaire")
+    if mask.size == 0:
+        raise PreprocessingError("Le masque binaire est vide.")
+    size = _validate_odd_kernel(kernel_size, "Le noyau morphologique")
+    kernel = cv2.getStructuringElement(cv2.MORPH_RECT, (size, size))
+    opened = cv2.morphologyEx(mask, cv2.MORPH_OPEN, kernel)
+    closed = cv2.morphologyEx(opened, cv2.MORPH_CLOSE, kernel)
+    return closed
+\end{lstlisting}
+
+Sur les captures réelles, l'ouverture élimine le bruit de fond résiduel et la fermeture comble les petits trous situés à l'intérieur de la paume. Un noyau plus grand lisserait davantage mais pourrait fusionner des doigts proches et rendre \cls{one_finger} et \cls{two_fingers} difficiles à distinguer ; le noyau $3 \times 3$ préserve les espaces entre doigts.
+
+\section{Sélection du plus grand contour}
+
+La fonction \texttt{extract\_hand\_contour} extrait les contours externes du masque nettoyé avec \texttt{cv2.findContours(..., cv2.RETR\_EXTERNAL, cv2.CHAIN\_APPROX\_SIMPLE)}, calcule l'aire de chaque contour avec \texttt{cv2.contourArea}, sélectionne le contour d'aire maximale et le conserve si son aire est supérieure ou égale à \texttt{MIN\_CONTOUR\_AREA} ($1\,000$ pixels). Le contour est ensuite rempli dans un masque vide avec \texttt{cv2.drawContours(..., cv2.FILLED)}, ce qui élimine les éventuels contours internes et produit un masque de la main et de l'avant-bras. Le rectangle englobant est obtenu par \texttt{cv2.boundingRect}.
+
+Si aucun contour n'est trouvé, ou si l'aire maximale est inférieure au seuil, la fonction retourne un masque vide, aucun contour, aucune boîte englobante, une aire égale à 0 et \texttt{hand\_detected = False}. C'est ce mécanisme, et non le classifieur, qui détecte l'absence de main.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.86\textwidth]{pipeline_20261221_112508_047.png}
+\caption{Capture réelle du panneau des étapes pour le geste \cls{fist} (\file{pipeline_20261221_112508_047.png}). De haut en bas et de gauche à droite : ROI originale, différence avec l'arrière-plan, masque avant morphologie, masque après morphologie, contour retenu (contour vert et rectangle englobant bleu) et silhouette normalisée $64 \times 64$.}
+\label{fig:pipeline_fist}
+\end{figure}
+
+La figure~\ref{fig:pipeline_fist} montre le comportement de la chaîne sur un poing réel. La différence fait apparaître la main et le bas de l'avant-bras en niveaux de gris ; le seuillage produit un masque plein avec quelques irrégularités de contour ; la morphologie nettoie les bords ; le plus grand contour est entouré du rectangle englobant ; la silhouette $64 \times 64$ conserve la forme du poing et du poignet.
+
+\section{Coupe de l'avant-bras}
+
+La fonction \texttt{remove\_forearm} met en \oe uvre l'heuristique décrite à la section~\ref{sec:coupe}. Son fonctionnement détaillé est le suivant :
+
+\begin{enumerate}
+  \item \textbf{Périmètre de contact.} Les pixels du masque situés dans une bande de largeur $m+1=3$ pixels le long des quatre bords de la ROI sont projetés sur le périmètre, parcouru en boucle (haut, droite, bas inversé, gauche inversée). Le nombre de positions en contact est compté. Le nombre de zones contiguës est obtenu en comptant les transitions 0$\rightarrow$1 sur ce périmètre circulaire.
+  \item \textbf{Condition de coupe.} La coupe n'est tentée que si le masque touche le bord en exactement une zone contiguë. Si aucune zone n'est en contact, ou si au moins deux zones le sont, le masque est retourné inchangé. Cette règle évite de couper une main qui touche le bord de la ROI ou une forme présentant plusieurs entrées.
+  \item \textbf{Centre et rayon de la paume.} Le masque est complété d'un pixel noir sur chaque bord, puis sa transformée de distance euclidienne est calculée avec \texttt{cv2.distanceTransform(..., cv2.DIST\_L2, 5)}. Le maximum de la transformée donne le centre de la paume $(c_x,c_y)$ et le rayon $R$.
+  \item \textbf{Direction du bras.} Le barycentre $(x_m,y_m)$ des pixels de main situés dans la bande de bord est calculé. La direction normalisée est $u = ((x_m-c_x), (y_m-c_y))/\lVert\cdot\rVert_2$.
+  \item \textbf{Projection et coupe.} Pour chaque pixel de coordonnées $(x,y)$, la projection sur l'axe du bras est $\pi = (x-c_x)u_x + (y-c_y)u_y$. Tous les pixels dont $\pi > 1{,}4\,R$ sont mis à zéro.
+\end{enumerate}
+
+Après la coupe, \texttt{process\_roi} ré-extrait le plus grand contour du masque coupé si la coupe a eu lieu, puis recalcule le rectangle englobant. Le résultat de segmentation conserve le nombre de zones de contact, le nombre de positions en contact, le rayon de paume et l'indicateur \texttt{forearm\_removed}, utilisés par le contrôle qualité.
+
+\section{Normalisation de la silhouette}
+
+La fonction \texttt{normalize\_silhouette} recherche les pixels non nuls (\texttt{cv2.findNonZero}), calcule le rectangle englobant du contour, recadre le masque, puis applique le facteur d'échelle $s = 64/\max(w,h)$ avec \texttt{cv2.resize(..., interpolation=cv2.INTER\_NEAREST)}. Les dimensions redimensionnées sont
+\begin{align}
+  w' &= \max\!\left(1,\min\!\left(64,\operatorname{round}\!\left(w \cdot \frac{64}{\max(w,h)}\right)\right)\right), \nonumber\\
+  h' &= \max\!\left(1,\min\!\left(64,\operatorname{round}\!\left(h \cdot \frac{64}{\max(w,h)}\right)\right)\right).
+  \label{eq:code_normalize}
+\end{align}
+La silhouette est ensuite centrée sur un fond noir $64 \times 64$ par \texttt{cv2.copyMakeBorder} : la marge horizontale $64-w'$ est répartie à gauche et à droite (la moitié par défaut, le reste à droite), et la marge verticale $64-h'$ de la même manière en haut et en bas. L'interpolation au plus proche voisin garantit que l'image reste strictement binaire (\{0,255\}). Le rapport d'aspect est conservé : une main haute et étroite reste haute et étroite, ce qui préserve les indices de forme utiles aux gestes.
+
+\section{Contrôles qualité de la segmentation}
+
+La fonction \file{validate_segmentation_quality} n'est pas utilisée pour rejeter une frame dans l'application temps réel, mais lors de la collecte pour n'enregistrer que des silhouettes exploitables. Elle retourne la liste des motifs de refus ; une liste vide signifie que la segmentation est acceptée. Les contrôles sont les suivants :
+
+\begin{itemize}
+  \item \texttt{result} est un \texttt{SegmentationResult} valide, une main est détectée et le plus grand contour existe ;
+  \item la silhouette existe, elle est de forme $(64,64)$, de type \texttt{uint8}, strictement binaire et non vide ;
+  \item l'aire du contour retenu est au moins $1\,000$ pixels ;
+  \item le taux de remplissage de la silhouette, c'est-à-dire la proportion de pixels blancs, est compris entre $0{,}03$ et $0{,}90$ ;
+  \item le rectangle englobant ne touche pas les bords de la ROI : ses coordonnées doivent rester strictement supérieures à $2$ pixels et ses bords inférieurs strictement inférieurs à la dimension de la ROI moins $2$ pixels ;
+  \item si une coupe de l'avant-bras a été appliquée et que le rayon de paume est positif, le rapport $\rho = \text{contact}/(2R)$ doit appartenir à $[0{,}5\,;\,2{,}2]$.
+\end{itemize}
+
+Ces règles écartent les images sans main, les mains coupées par le bord de la ROI, les silhouettes trop petites (bruit) ou trop grandes (fond mal segmenté) et les contacts de bras anormaux. Le seuil de remplissage maximal est fixé à $0{,}90$ dans la version finale du code, afin de ne pas rejeter un poing compact coupé au poignet ; le README historique mentionnait encore $0{,}85$.
+
+\section{Algorithme et coût}
+
+L'algorithme~\ref{alg:process_roi} résume le traitement d'une ROI. Toutes les opérations sont locales à une image $300 \times 300$, soit $90\,000$ pixels. Le flou, la différence, le seuillage et la morphologie ont un coût linéaire en nombre de pixels (aux constantes de noyau près) ; la transformée de distance et l'analyse des contours sont également linéaires en pratique. La mémoire auxiliaire est de l'ordre de quelques masques de $90\,000$ octets. Le chronométrage de l'évaluation (chapitre~\ref{chap:evaluation}) mesure uniquement l'extraction des caractéristiques et la prédiction sur des silhouettes déjà segmentées ; la mesure de FPS de l'application (chapitre~\ref{chap:application}) inclut, elle, toute la chaîne et l'affichage.
+
+\begin{algorithm}[H]
+\small
+\caption{Segmentation et normalisation d'une ROI (\texttt{process\_roi})}
+\label{alg:process_roi}
+\KwIn{ROI BGR $I$ de taille $300\times300$, arrière-plan prétraité $B$, seuil $T=30$, noyau $E_{3\times3}$, aire minimale $A_{\min}=1\,000$, taille de sortie $L=64$}
+\KwOut{\texttt{SegmentationResult} : silhouette $S$ ou absence de main}
+$I_g \leftarrow \text{\texttt{GaussianBlur}}(\text{\texttt{cvtColor}}(I,\text{\texttt{GRAY}}),(5,5),0)$\;
+$D \leftarrow \texttt{absdiff}(I_g,B)$\;
+$M_0 \leftarrow \texttt{threshold}(D,T,255,\texttt{BINARY})$\;
+$M_1 \leftarrow \texttt{close}(\texttt{open}(M_0,E_{3\times3}),E_{3\times3})$\;
+$C \leftarrow$ plus grand contour externe de $M_1$\;
+\If{$C$ absent ou $\mathrm{aire}(C) < A_{\min}$}{\Return absence de main (\texttt{hand\_detected = False}, \texttt{silhouette = None})\;}
+$M_C \leftarrow$ remplissage de $C$\;
+$(M'_C,\text{zones},\text{contact},R,\text{coupé}) \leftarrow \text{\texttt{removeForearm}}(M_C)$\;
+\If{$\text{coupé}$}{ré-extraire le plus grand contour de $M'_C$ avec le seuil $A_{\min}$\;}
+$S \leftarrow \text{\texttt{normalizeSilhouette}}(M'_C,L)$\;
+\Return $S$ et les indicateurs de segmentation\;
+\end{algorithm}
+
+\section{Cas limites et comportement en absence de main}
+
+La chaîne distingue plusieurs situations qui ont des conséquences différentes :
+
+\begin{itemize}
+  \item \textbf{Arrière-plan non calibré.} \texttt{process\_roi} refuse de traiter la ROI ; l'application affiche la ROI en attente de calibration et n'appelle ni la segmentation ni le classifieur.
+  \item \textbf{Aucun contour ou aire insuffisante.} Le résultat contient \texttt{hand\_detected = False}, \texttt{largest\_contour = None} et \texttt{silhouette = None}. L'application affiche « Aucune main », réinitialise la stabilisation et réarme les commandes, sans appel au classifieur.
+  \item \textbf{Main touchant le bord.} La segmentation peut produire un contour, mais le contrôle qualité de la collecte refuse l'image (marge de bord insuffisante) ; l'application temps réel continue de fonctionner et peut afficher la silhouette tronquée.
+  \item \textbf{Deux zones de contact ou plus.} La coupe de l'avant-bras n'est pas appliquée ; la silhouette inclut la main et les zones de contact, ce qui peut dégrader la reconnaissance.
+  \item \textbf{Changement d'éclairage ou de fond.} La différence devient non nulle sur une grande partie de la ROI ; le remplissage dépasse alors $0{,}90$ et la collecte refuse l'image. En temps réel, l'utilisateur doit recalibrer avec \texttt{b}.
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.78\textwidth]{pipeline_20261221_112649_773.png}
+\caption{Capture réelle du panneau des étapes en l'absence de main (\file{pipeline_20261221_112649_773.png}) : la différence et les masques restent vides, le contour retenu est absent et la dernière tuile affiche « Aucune main ».}
+\label{fig:pipeline_none}
+\end{figure}
+
+La figure~\ref{fig:pipeline_none} illustre le cas d'une ROI vide après calibration : la différence est quasi nulle, les masques sont noirs, aucun contour n'est retenu et la silhouette est absente. Trois autres captures réelles du panneau d'étapes, correspondant aux gestes \cls{two_fingers}, \cls{one_finger} et \cls{open_hand}, sont regroupées en annexe~C.
+
+\section{Synthèse}
+
+La chaîne de vision est volontairement simple, explicite et déterministe. Chaque étape remplit une fonction identifiable et laisse des artefacts visualisables dans le panneau des étapes. Les paramètres sont regroupés dans \file{config.py} et les fonctions sont couvertes par les tests unitaires. Les limites de cette approche sont connues dès la conception : dépendance à un arrière-plan fixe et calibré, sensibilité aux changements d'éclairage, heuristique de coupe de l'avant-bras, et préservation imparfaite des doigts fins par la morphologie. Ces limites sont discutées au chapitre~\ref{chap:tests}.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Récapitulatif des étapes de la chaîne de vision, des fonctions associées et des sorties produites.}
+\label{tab:vision_summary}
+\begin{tabularx}{\textwidth}{@{}L{4.6cm}L{4.2cm}Y@{}}
+\toprule
+Étape & Fonction & Sortie principale \\
+\midrule
+Acquisition & \file{open_camera}, \file{read_camera_frame} & Frame BGR $640 \times 480$ \\
+ROI & \file{extract_roi}, \file{draw_roi} & Vue $300 \times 300$ ; annotation sur copie \\
+Calibration & \file{calibrate_background} & Arrière-plan gris flouté $300 \times 300$ \\
+Prétraitement & \file{preprocess_gray_roi} & Niveaux de gris floutés \\
+Différence et seuil & \file{compute_difference}, \file{threshold_difference} & Différence $|I-B|$ et masque binaire brut \\
+Morphologie & \file{clean_mask} & Masque binaire nettoyé \\
+Contour & \file{extract_hand_contour} & Plus grand contour, masque rempli, aire, rectangle englobant \\
+Coupe & \file{remove_forearm} & Masque coupé, zones de contact, rayon de paume \\
+Normalisation & \file{normalize_silhouette} & Silhouette binaire $64 \times 64$ centrée \\
+Contrôle qualité & \file{validate_segmentation_quality} & Liste des motifs de refus (collecte) \\
+Affichage des étapes & \file{render_stage_panel} & Panneau $3 \times 2$ de six tuiles \\
+\bottomrule
+\end{tabularx}
+\end{table}

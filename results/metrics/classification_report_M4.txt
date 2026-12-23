@@ -1,0 +1,11 @@
+              precision    recall  f1-score   support
+
+        fist     0.6712    0.9800    0.7967        50
+  one_finger     0.8889    0.8000    0.8421        50
+ two_fingers     0.9388    0.9200    0.9293        50
+   open_hand     1.0000    1.0000    1.0000        50
+   thumbs_up     0.8788    0.5800    0.6988        50
+
+    accuracy                         0.8560       250
+   macro avg     0.8755    0.8560    0.8534       250
+weighted avg     0.8755    0.8560    0.8534       250

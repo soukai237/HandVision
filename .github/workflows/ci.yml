@@ -1,0 +1,77 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality-and-tests:
+    name: Qualité, tests et couverture
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      # Aucun suivi externe, aucune caméra, aucun secret en CI.
+      COMET_DISABLED: "true"
+      OPIK_DISABLED: "true"
+      HAND_GESTURE_RUN_WEBCAM: "0"
+      MPLBACKEND: "Agg"
+      PYTHONUTF8: "1"
+    steps:
+      - name: Récupérer le dépôt
+        uses: actions/checkout@v4
+
+      - name: Installer Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Installer les bibliothèques système requises par OpenCV
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libgl1 libglib2.0-0
+
+      - name: Installer Poetry
+        run: python -m pip install --upgrade pip poetry==2.5.3
+
+      - name: Configurer Poetry et vérifier le lockfile
+        run: |
+          poetry config virtualenvs.in-project true
+          poetry check
+          poetry check --lock
+
+      - name: Installer les dépendances depuis poetry.lock
+        run: poetry install --no-interaction
+
+      - name: Vérifier l'environnement
+        run: |
+          poetry env info
+          poetry run python --version
+
+      - name: Lint Ruff
+        run: poetry run ruff check .
+
+      - name: Format Ruff
+        run: poetry run ruff format --check .
+
+      - name: Tests unitaires, intégration, fonctionnels et modèles (si disponibles) avec couverture
+        run: |
+          poetry run pytest tests/unit tests/integration tests/functional tests/models \
+            --cov --cov-report=term-missing --cov-report=xml
+
+      - name: Publier le rapport de couverture XML
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-xml
+          path: coverage.xml
+          if-no-files-found: ignore
+          retention-days: 7

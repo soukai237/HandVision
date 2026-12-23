@@ -1,0 +1,151 @@
+% Chapitre 3 — Conception et architecture
+\chapter{Conception et architecture}
+\label{chap:conception}
+
+\section{Besoins et contraintes de conception}
+
+La conception découle directement des objectifs du chapitre~\ref{chap:introduction}. Sur le plan fonctionnel, le système doit : acquérir un flux webcam $640 \times 480$ ; calibrer un arrière-plan vide ; segmenter la main dans une ROI $300 \times 300$ ; normaliser la silhouette en $64 \times 64$ ; reconnaître cinq gestes ; stabiliser les prédictions ; déclencher les commandes une seule fois par geste confirmé ; gérer l'absence de main sans invoquer le classifieur ; collecter et contrôler un dataset équilibré ; entraîner les quatre modèles M1--M4 ; évaluer les modèles sur un participant réservé ; produire des artefacts de résultats et une capture d'écran réelle du tableau de bord.
+
+Les exigences non fonctionnelles ont également guidé l'architecture :
+
+\begin{itemize}
+  \item \textbf{Méthodes classiques uniquement.} Aucun réseau de neurones, aucun modèle pré-entraîné, aucun détecteur externe ; uniquement OpenCV, NumPy, scikit-image et scikit-learn.
+  \item \textbf{Reproductibilité.} Toute la configuration est centralisée dans \file{config.py} ; l'ordre de parcours du dataset est déterministe ; les matrices de caractéristiques portent une empreinte SHA-256 du dataset ; les modèles sont accompagnés de métadonnées JSON complètes.
+  \item \textbf{Honnêteté expérimentale.} La séparation par participant est vérifiée par le code ; le participant de test est refusé dans l'entraînement ; le modèle final M4 est fixé a priori ; les paramètres ne sont pas réglés sur le test.
+  \item \textbf{Temps réel.} La chaîne par image doit rester légère : ROI par simple découpage, opérations OpenCV natives, descripteur HOG de 1\,764 dimensions et SVM pré-entraîné.
+  \item \textbf{Robustesse de fonctionnement.} Les erreurs de caméra, de calibration, de dimensions ou de métadonnées sont détectées et signalées par des messages explicites ; la collecte refuse les segmentations incorrectes.
+  \item \textbf{Modularité et testabilité.} La logique de stabilisation, de commande et de reconnaissance est séparée de l'affichage ; les fonctions de prétraitement et d'extraction sont testables sans webcam ; 130 tests unitaires couvrent les modules.
+  \item \textbf{Portabilité et confidentialité.} Les chemins sont dérivés du dossier du projet ; les silhouettes ne contiennent ni couleur ni visage et sont exclues du dépôt Git.
+\end{itemize}
+
+\section{Vue d'ensemble de l'architecture}
+\label{sec:architecture}
+
+Le projet est organisé en deux chaînes complémentaires qui partagent la même configuration et les mêmes fonctions de bas niveau (figure~\ref{fig:architecture}). La \emph{chaîne hors ligne} construit les données et les modèles : collecte contrôlée des silhouettes, extraction des deux matrices de caractéristiques, entraînement des quatre modèles sur les participants 01 et 02, puis évaluation sur le participant 03 réservé. La \emph{chaîne temps réel} traite chaque frame webcam : extraction de la ROI, segmentation et normalisation, calcul du descripteur HOG, prédiction avec le modèle final M4, stabilisation majoritaire, gestion des commandes et affichage du tableau de bord.
+
+\begin{figure}[H]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[font=\scriptsize]
+  % Barre de configuration
+  \node[draw=eniadorange!85!black, fill=eniadorange!10, rounded corners=2pt,
+        minimum width=15.0cm, minimum height=0.55cm, align=center]
+        at (0,4.20) {\texttt{config.py} : chemins, ROI, seuils, classes, HOG, hyperparamètres M1--M4, protocole, stabilisation};
+
+  % Groupe hors ligne
+  \fill[eniadblue!4, rounded corners=3pt] (-7.45,2.10) rectangle (7.45,3.72);
+  \node[anchor=north west, font=\scriptsize\sffamily\bfseries, text=eniadblue] at (-7.35,3.68) {Chaîne hors ligne (artefacts persistants)};
+
+  \node[box, text width=2.45cm, minimum height=0.95cm] (t1) at (-6.20,2.75) {{\scriptsize\texttt{collect\_data.py}}\\Collecte webcam\\contrôles qualité};
+  \node[tealbox, text width=2.45cm, minimum height=0.95cm] (t2) at (-3.10,2.75) {\texttt{dataset/}\\750 silhouettes\\$64\times64$ binaires};
+  \node[box, text width=2.45cm, minimum height=0.95cm] (t3) at (0.00,2.75) {\texttt{features.py}\\Pixels 4\,096\\HOG 1\,764};
+  \node[box, text width=2.45cm, minimum height=0.95cm] (t4) at (3.10,2.75) {\texttt{train.py}\\Séparation stricte\\M1--M4 ; final M4};
+  \node[box, text width=2.45cm, minimum height=0.95cm] (t5) at (6.20,2.75) {\texttt{evaluate.py}\\p01+p02 $\rightarrow$ p03\\métriques, figures};
+
+  \draw[arrow] (t1) -- (t2);
+  \draw[arrow] (t2) -- (t3);
+  \draw[arrow] (t3) -- (t4);
+  \draw[arrow] (t4) -- (t5);
+
+  % Groupe temps réel
+  \fill[eniadteal!5, rounded corners=3pt] (-7.45,-0.82) rectangle (7.45,0.84);
+  \node[anchor=north west, font=\scriptsize\sffamily\bfseries, text=eniadteal!80!black] at (-7.35,0.80) {Chaîne temps réel (traitement par image)};
+
+  \node[box, text width=3.25cm, minimum height=0.95cm] (b1) at (-5.70,-0.10) {Webcam $640\times480$\\ROI $300\times300$};
+  \node[box, text width=3.25cm, minimum height=0.95cm] (b2) at (-1.80,-0.10) {\texttt{preprocessing.py}\\Segmentation, coupe\\Silhouette $64\times64$};
+  \node[accentbox, text width=3.25cm, minimum height=0.95cm] (b3) at (2.10,-0.10) {\texttt{app.py}\\HOG + SVM final M4\\Stabilisation 5/3};
+  \node[tealbox, text width=3.25cm, minimum height=0.95cm] (b4) at (6.00,-0.10) {Tableau de bord\\Commandes uniques\\Captures \texttt{s}};
+
+  \draw[arrow] (b1) -- (b2);
+  \draw[arrow] (b2) -- (b3);
+  \draw[arrow] (b3) -- (b4);
+  \node[font=\scriptsize, text=muted, above=2pt] at (4.05,0.10) {geste confirmé};
+
+  % Lien modèle entraîné -> application
+  \draw[dashedarrow] (3.10,2.15) -- node[right, font=\scriptsize, text=muted, align=left] {\texttt{final\_model.joblib}\\et \texttt{.json}} (2.45,0.55);
+\end{tikzpicture}}
+\caption{Architecture logique du projet : chaîne hors ligne de collecte, de caractérisation, d'entraînement et d'évaluation, et chaîne temps réel d'acquisition, de segmentation, de reconnaissance et d'affichage. Tous les modules lisent leurs paramètres dans \file{config.py}.}
+\label{fig:architecture}
+\end{figure}
+
+Le tableau des modules ci-dessous précise les responsabilités et les dépendances principales.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Modules du projet, responsabilités et dépendances principales.}
+\label{tab:modules}
+\begin{tabularx}{\textwidth}{@{}L{2.9cm}Y L{3.4cm}@{}}
+\toprule
+Module & Responsabilité principale & Dépend de \\
+\midrule
+\file{config.py} & Chemins, ROI, seuils, classes, commandes, participants, paramètres HOG, paramètres des modèles, protocole, constantes de collecte et de stabilisation & --- \\
+\file{preprocessing.py} & Webcam, extraction ROI, prétraitement, différence, seuillage, morphologie, plus grand contour, coupe de l'avant-bras, normalisation, dessin, contrôle qualité, panneau d'étapes & \file{config.py}, OpenCV, NumPy \\
+\file{ui.py} & Translittération ASCII pour OpenCV, panneaux texte, sauvegarde PNG unique & \file{config.py}, OpenCV, NumPy \\
+\file{features.py} & Pixels, HOG, découverte déterministe du dataset, empreinte SHA-256, matrices, cache, visualisations HOG & \file{config.py}, scikit-image, OpenCV, Matplotlib \\
+\file{collect_data.py} & Sessions de collecte, refus des segmentations invalides, anti-doublon, contrôle automatique du dataset, CLI & \file{preprocessing.py}, \file{features.py}, \file{ui.py} \\
+\file{train.py} & Séparation par participant, entraînement M1--M4, métadonnées, copie du modèle final, chargement vérifié, prédiction partagée & \file{features.py}, scikit-learn, joblib \\
+\file{evaluate.py} & Contrôle du protocole, évaluation comparée, chronométrage, confusion, figures, erreurs, synthèse & \file{train.py}, \file{features.py}, scikit-learn, Matplotlib \\
+\file{app.py} & Stabilisation, commandes, moteur de reconnaissance, FPS, tableau de bord, captures & \file{preprocessing.py}, \file{train.py}, \file{ui.py} \\
+\file{tests/} & 130 tests unitaires (pytest) couvrant les modules précédents & tous les modules \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Décomposition modulaire et interfaces}
+
+\subsection{Configuration centralisée}
+
+Aucune constante numérique n'est dispersée dans les modules : la ROI, les seuils, les paramètres HOG, les hyperparamètres des classifieurs, les noms de classes, les commandes et les paramètres de stabilisation sont définis dans \file{config.py}. Les fonctions de prétraitement acceptent néanmoins des paramètres optionnels (par exemple \texttt{threshold}, \texttt{blur\_kernel}, \texttt{morph\_kernel}) pour faciliter les tests et d'éventuelles comparaisons. Les chemins sont construits à partir de \texttt{BASE\_DIR = Path(\_\_file\_\_).resolve().parent}, ce qui rend le projet portable d'un dossier à l'autre.
+
+\subsection{Représentation des données}
+
+Trois structures de données traversent la chaîne :
+
+\begin{itemize}
+  \item \texttt{SegmentationResult} regroupe toutes les étapes intermédiaires d'une ROI : image ROI, niveaux de gris prétraités, différence, masque avant et après morphologie, masque du contour retenu, plus grand contour, rectangle englobant, aire, indicateur de détection, silhouette $64 \times 64$, origine de la ROI, nombre de zones de contact, largeur de contact, rayon de paume et indicateur de coupe. Cette structure permet d'afficher le panneau d'étapes et d'appliquer le contrôle qualité sans recalculer la segmentation.
+  \item \texttt{FeatureBundle} aligne sur une même liste d'images les matrices \texttt{X\_pixels} $(n,4096)$, \texttt{X\_hog} $(n,1764)$, le vecteur d'étiquettes \texttt{y} $(n,)$, le vecteur des participants et le vecteur des chemins relatifs, ainsi que l'empreinte du dataset.
+  \item \texttt{RecognitionOutcome} décrit la décision d'une frame : main détectée ou non, prédiction brute, geste confirmé, événement de commande éventuel et état de la fenêtre de stabilisation.
+\end{itemize}
+
+\subsection{Contrat d'inférence partagé}
+
+L'évaluation et l'application utilisent la même fonction \texttt{train.predict\_gesture(estimator, metadata, silhouette)}. Celle-ci extrait le vecteur de caractéristiques selon le type déclaré dans les métadonnées (\texttt{pixels} ou \texttt{hog}) puis appelle \texttt{estimator.predict} sur une ligne. Ce partage garantit que les temps mesurés et les prédictions évaluées correspondent exactement à la chaîne exécutée en temps réel, sans duplication de code ni écart de prétraitement.
+
+\subsection{Vérifications aux frontières}
+
+Le chargement d'un modèle est protégé par \texttt{load\_model\_with\_metadata} : présence des fichiers, cohérence des classes avec \texttt{config.CLASSES}, cohérence du type et de la dimension des caractéristiques avec l'estimateur, cohérence des étiquettes internes. L'évaluation vérifie en outre que les participants d'entraînement déclarés dans les métadonnées sont disjoints des participants de test et que l'indicateur \texttt{test\_used\_for\_training\_or\_tuning} vaut \texttt{false}. Toute incohérence interrompt le traitement par une exception explicite.
+
+\section{Flux de données et reproductibilité}
+
+\subsection{Chaîne hors ligne}
+
+La collecte écrit les silhouettes dans l'arborescence \file{dataset/participant_XX/<geste>/sXX_NNNN.png}. L'extraction parcourt les participants triés, les classes dans l'ordre de \texttt{CLASSES}, puis les fichiers PNG triés par nom. Cet ordre unique détermine l'alignement des matrices, des étiquettes, des participants et des chemins. L'empreinte SHA-256 est calculée sur les chemins relatifs et le contenu de chaque image. \file{train.py} recharge le cache de caractéristiques si l'empreinte correspond, sinon il reconstruit et sauvegarde les matrices ; aucune matrice obsolète n'est utilisée.
+
+L'entraînement sépare les indices par participant, vérifie la présence des cinq classes dans chaque sous-ensemble, entraîne M1 à M4 sur les seuls indices d'entraînement, sauvegarde chaque estimateur avec joblib et écrit un fichier de métadonnées JSON. M4 est copié vers \file{models/final_model.joblib} et \file{models/final_model.json}. L'évaluation charge les quatre modèles et le modèle final, contrôle le protocole, puis produit les métriques, matrices, figures et exemples d'erreurs.
+
+\subsection{Chaîne temps réel}
+
+Pour chaque frame, \file{app.py} lit la webcam, met l'image au format $640 \times 480$, extrait la ROI et met à jour le mesureur de FPS. Tant qu'aucun arrière-plan n'est calibré, aucune segmentation n'est exécutée et le panneau d'étapes affiche « En attente de calibration ». Après calibration, \texttt{process\_roi} produit un \texttt{SegmentationResult}. Si une main est détectée et que la silhouette existe, \texttt{RealtimeRecognizer} appelle le prédicteur, met à jour la fenêtre de stabilisation et transmet le geste confirmé (ou \texttt{None}) au gestionnaire de commandes. Sinon, il reçoit \texttt{None} : l'historique est vidé et les commandes sont réarmées, sans aucun appel au classifieur. Le tableau de bord assemble ensuite l'image annotée, le panneau des six étapes, le panneau d'état et le panneau des commandes.
+
+\section{Paramètres de configuration}
+
+Le tableau~\ref{tab:config_params} récapitule les paramètres principaux réellement lus par le code. Les valeurs sont celles de \file{config.py} au moment de la vérification finale ; elles ne sont pas modifiées par le rapport.
+
+\input{tables/config_parameters}
+
+\section{Environnement d'exécution et choix technologiques}
+
+Toutes les exécutions dont sont issus les résultats de ce rapport ont été réalisées sur la même machine Windows 10, avec Python 3.11.8 (tableau~\ref{tab:environment}). Les versions des bibliothèques sont épinglées dans \file{requirements.txt}. OpenCV fournit l'acquisition, les opérations d'image, la morphologie, les contours, la transformée de distance et l'affichage ; NumPy assure les calculs vectoriels et le stockage \texttt{.npy} ; scikit-image fournit le descripteur HOG ; scikit-learn fournit k-NN, SVM et les métriques ; joblib sauvegarde les modèles ; Matplotlib produit les figures d'évaluation. Aucune bibliothèque d'apprentissage profond n'est requise.
+
+\input{tables/environment}
+
+Le choix de méthodes classiques présente des avantages adaptés au projet : pas de GPU, pas de modèle pré-entraîné à télécharger, comportement déterministe, faible empreinte mémoire et explicabilité des étapes. Il impose en contrepartie une segmentation sensible à l'arrière-plan et un plafond de performance lié à la représentation choisie, ce que les chapitres suivants quantifient.
+
+\section{Traçabilité des artefacts}
+
+Chaque étape laisse des fichiers vérifiables : 750 images PNG dans \file{dataset/}, deux matrices de caractéristiques et cinq vecteurs alignés dans \file{results/features/} avec un fichier \file{feature_metadata.json}, cinq fichiers de modèles et leurs métadonnées dans \file{models/}, 30 fichiers de résultats dans \file{results/} (métriques, matrices de confusion, figures), 11 captures réelles dans \file{screenshots/} (6 captures du tableau de bord, 5 captures du panneau d'étapes) et 5 visualisations HOG. L'horodatage des modèles est le 21 décembre 2026 entre 20:32:41 et 20:32:42 UTC ; l'évaluation porte l'horodatage 2026-12-21T20:37:26+00:00 ; les captures du tableau de bord ont été prises entre 20:40:31 et 20:40:49. Ces horodatages sont cohérents avec l'ordre collecte $\rightarrow$ caractéristiques $\rightarrow$ entraînement $\rightarrow$ évaluation $\rightarrow$ application.
+
+\section{Synthèse}
+
+L'architecture retenue sépare clairement les données, les modèles et l'application. La configuration unique, les contrats de données, la fonction de prédiction partagée et les vérifications aux frontières réduisent les risques d'incohérence. Cette organisation a permis de produire des résultats reproductibles et de vérifier le protocole de séparation par participant à la fois dans le code et dans les métadonnées.

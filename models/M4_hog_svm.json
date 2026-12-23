@@ -1,0 +1,74 @@
+{
+  "model_id": "M4",
+  "name": "HOG + SVM (RBF)",
+  "is_final_model": true,
+  "feature_type": "hog",
+  "feature_params": {
+    "orientations": 9,
+    "pixels_per_cell": [
+      8,
+      8
+    ],
+    "cells_per_block": [
+      2,
+      2
+    ],
+    "block_norm": "L2-Hys"
+  },
+  "feature_dim": 1764,
+  "classifier_type": "svm",
+  "classifier_params": {
+    "kernel": "rbf",
+    "C": 10.0,
+    "gamma": "scale"
+  },
+  "classes": [
+    "fist",
+    "one_finger",
+    "two_fingers",
+    "open_hand",
+    "thumbs_up"
+  ],
+  "training_date": "2026-12-21T20:32:42+00:00",
+  "training_participants": [
+    "participant_01",
+    "participant_02"
+  ],
+  "split_protocol": {
+    "train_participants": [
+      "participant_01",
+      "participant_02"
+    ],
+    "test_participants_reserved": [
+      "participant_03"
+    ],
+    "test_used_for_training_or_tuning": false,
+    "final_model_fixed_in_advance": "M4"
+  },
+  "dataset_info": {
+    "total_samples": 750,
+    "training_samples": 500,
+    "reserved_test_samples": 250,
+    "participants": [
+      "participant_01",
+      "participant_02",
+      "participant_03"
+    ],
+    "total_class_counts": {
+      "fist": 150,
+      "one_finger": 150,
+      "two_fingers": 150,
+      "open_hand": 150,
+      "thumbs_up": 150
+    },
+    "training_class_counts": {
+      "fist": 100,
+      "one_finger": 100,
+      "two_fingers": 100,
+      "open_hand": 100,
+      "thumbs_up": 100
+    }
+  },
+  "dataset_fingerprint": "5997f79f0978d62eb8871631dcd8e636d7ddffbb37894851aa7c063d9599dbd7",
+  "sklearn_version": "1.9.1"
+}

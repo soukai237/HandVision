@@ -1,0 +1,225 @@
+% Chapitre 2 — Fondements théoriques
+\chapter{Fondements théoriques}
+\label{chap:fondements}
+
+Ce chapitre présente les notions de vision artificielle et d'apprentissage automatique mobilisées dans le projet. Il ne s'agit pas d'un exposé exhaustif, mais des définitions et des équations nécessaires pour comprendre les choix d'implémentation et interpréter les résultats expérimentaux des chapitres suivants.
+
+\section{Image numérique, couleur et prétraitement}
+
+Une image couleur acquise par une webcam est un tableau tridimensionnel de taille $H \times W \times 3$ à valeurs entières dans $\{0,\dots,255\}$. OpenCV la représente dans l'ordre BGR (bleu, vert, rouge) \citep{bradski2000opencv}. Pour une image BGR $(B,G,R)$, la conversion en niveaux de gris utilisée par la chaîne est la combinaison linéaire
+\begin{equation}
+  Y = 0{,}114\,B + 0{,}587\,G + 0{,}299\,R,
+  \label{eq:gray}
+\end{equation}
+arrondie sur 8 bits. Le canal $Y$ suffit à la segmentation et à l'extraction HOG, car l'information pertinente est ici la forme de la main et non sa couleur de peau.
+
+Le flou gaussien lisse l'image pour atténuer le bruit haute fréquence du capteur. Pour un noyau de taille $5 \times 5$, le filtre est la convolution discrète de l'image avec une approximation échantillonnée de la gaussienne bidimensionnelle
+\begin{equation}
+  G_\sigma(x,y) = \frac{1}{2\pi\sigma^2}\exp\left(-\frac{x^2+y^2}{2\sigma^2}\right),
+  \label{eq:gaussian}
+\end{equation}
+tronquée au noyau et normalisée pour que la somme des poids vaille 1. Dans le projet, \texttt{cv2.GaussianBlur} est appelé avec un noyau $5 \times 5$ et $\sigma=0$, ce qui laisse OpenCV calculer l'écart-type à partir de la taille du noyau. La même fonction de prétraitement est appliquée à l'arrière-plan calibré et à chaque ROI courante, condition nécessaire pour que leur différence soit interprétable.
+
+\section{Soustraction d'arrière-plan et seuillage}
+
+La segmentation repose sur l'hypothèse d'une caméra fixe et d'un arrière-plan statique. Une ROI vide de main est d'abord enregistrée comme référence $B$ (section~\ref{sec:calibration}). Pour chaque nouvelle ROI prétraitée $I$, la différence absolue pixel à pixel est
+\begin{equation}
+  D(x,y) = \left|\, I(x,y) - B(x,y) \,\right|.
+  \label{eq:absdiff}
+\end{equation}
+Un pixel est déclaré « main » si sa différence dépasse un seuil $T$ :
+\begin{equation}
+  M(x,y) =
+  \begin{cases}
+    255 & \text{si } D(x,y) > T,\\
+    0   & \text{sinon},
+  \end{cases}
+  \qquad T = 30.
+  \label{eq:threshold}
+\end{equation}
+Cette règle est un seuillage binaire global. Un seuillage automatique de type Otsu \citep{otsu1979threshold} aurait pu être envisagé, mais le choix retenu est un seuil fixe, explicite et configurable, adapté à un fond calibré et à un éclairage contrôlé. La qualité de la segmentation dépend directement de la stabilité de l'éclairage et de l'immobilité du fond : un changement de luminosité, une ombre ou un objet déplacé dans la ROI produit une différence non nulle et donc du bruit dans $M$.
+
+\section{Morphologie mathématique binaire}
+\label{sec:morphologie}
+
+Le masque brut issu du seuillage contient du bruit isolé et peut présenter de petits trous. La morphologie mathématique filtre ces défauts à l'aide d'un élément structurant $E$, ici un rectangle $3 \times 3$. Pour un ensemble binaire $A \subseteq \mathbb{Z}^2$ et un élément structurant $E$, l'érosion et la dilatation sont définies par
+\begin{align}
+  A \ominus E &= \{\, x \mid E_x \subseteq A \,\}, \label{eq:erosion}\\
+  A \oplus E &= \{\, x + e \mid x \in A,\ e \in E \,\}. \label{eq:dilation}
+\end{align}
+L'ouverture et la fermeture s'obtiennent par composition :
+\begin{equation}
+  A \circ E = (A \ominus E) \oplus E,
+  \qquad
+  A \bullet E = (A \oplus E) \ominus E.
+  \label{eq:openclose}
+\end{equation}
+L'ouverture supprime les petits objets et les excroissances fines ; la fermeture comble les petits trous et les fentes étroites. Dans la chaîne du projet, l'ouverture est appliquée d'abord, puis la fermeture, avec un noyau rectangulaire $3 \times 3$ (\texttt{MORPH\_OPEN} puis \texttt{MORPH\_CLOSE}). Ce noyau volontairement petit préserve les doigts fins, au prix d'un nettoyage limité des défauts de taille supérieure.
+
+\section{Contours, aire et sélection du plus grand contour}
+
+Après nettoyage morphologique, les contours externes du masque sont extraits avec \texttt{cv2.findContours} (mode \texttt{RETR\_EXTERNAL}). Chaque contour est représenté par la suite ordonnée de ses points de bord. Son aire est calculée par la formule du lacet (shoelace), qui pour un polygone de sommets $(x_i,y_i)$ vaut
+\begin{equation}
+  \mathcal{A} = \frac{1}{2}\left|\sum_{i=0}^{n-1}\left(x_i y_{i+1} - x_{i+1} y_i\right)\right|,
+  \qquad (x_n,y_n)=(x_0,y_0).
+  \label{eq:area}
+\end{equation}
+Le contour d'aire maximale est retenu si et seulement si son aire dépasse $1\,000$ pixels. Cette valeur élimine les petites différences résiduelles sans rejeter une main raisonnablement distante dans la ROI $300 \times 300$. Le contour retenu est ensuite rempli pour former un masque binaire ne contenant que la main et son éventuel avant-bras. Le rectangle englobant minimal est obtenu par \texttt{cv2.boundingRect} ; il sert au recadrage et au contrôle de coupure aux bords de la ROI.
+
+\section{Coupe de l'avant-bras au poignet}
+\label{sec:coupe}
+
+L'avant-bras qui entre dans la ROI par un bord peut représenter une part importante du contour et fausser la normalisation. Sa longueur et son orientation varient fortement d'une image à l'autre. La méthode implémentée est une heuristique géométrique, sans apprentissage, invariante à l'échelle de la main.
+
+\paragraph{Analyse du contact avec le bord.} Le périmètre de la ROI est parcouru en boucle sur une bande de largeur $m=2$ pixels. On note le nombre de zones de contact contiguës entre le masque et ce périmètre. Si aucune zone n'est en contact, aucune coupe n'est effectuée. Si une seule zone est en contact, elle peut correspondre à un bras qui entre par un bord : la coupe est alors autorisée. Si deux zones ou plus sont en contact, on considère que la main elle-même touche le bord ou qu'une forme complexe est coupée ; aucune coupe n'est appliquée.
+
+\paragraph{Centre et rayon de la paume.} La transformée de distance euclidienne du masque donne, pour chaque pixel de main $p$, la distance au pixel de fond le plus proche :
+\begin{equation}
+  D(p) = \min_{q \notin M} \lVert p - q \rVert_2.
+  \label{eq:distance}
+\end{equation}
+Le maximum de $D$ est atteint au centre $c$ du plus grand disque inscrit dans la main, interprété comme le centre de la paume ; sa valeur $R = D(c)$ fournit une échelle caractéristique invariante à la distance caméra--main. Le rayon est utilisé pour exprimer tous les seuils de coupe en unités relatives.
+
+\paragraph{Direction du bras et coupe.} Soit $\bar q$ le barycentre des pixels de main situés dans la bande de contact avec le bord. La direction du bras est le vecteur unitaire
+\begin{equation}
+  u = \frac{\bar q - c}{\lVert \bar q - c \rVert_2}.
+  \label{eq:direction}
+\end{equation}
+La position d'un pixel $p$ le long de cet axe est sa projection $\pi(p) = (p-c)\cdot u$. Le masque est coupé par la droite perpendiculaire à $u$ située à $1{,}4\,R$ derrière le centre de la paume :
+\begin{equation}
+  M_{\text{coupé}}(p) = M(p) \cdot \mathbf{1}\!\left[\pi(p) \le 1{,}4\,R\right].
+  \label{eq:cut}
+\end{equation}
+Après la coupe, le plus grand contour est ré-extrait pour éliminer d'éventuels fragments. Lors de la collecte, la qualité de la coupe est contrôlée par le rapport entre la largeur de contact au bord et le diamètre de la paume, $\rho = \text{contact}/(2R)$ : une valeur hors de l'intervalle $[0{,}5\,;\,2{,}2]$ signale un poignet trop étroit (main coupée) ou un contact trop large (probable main contre le bord), et l'image est refusée.
+
+\section{Normalisation de la silhouette}
+\label{sec:normalisation}
+
+Soit $w \times h$ les dimensions du rectangle englobant le contour retenu. La silhouette est recadrée sur ce rectangle, puis redimensionnée proportionnellement pour tenir dans une image de côté $L=64$ :
+\begin{equation}
+  s = \frac{L}{\max(w,h)}, \qquad
+  w' = \max\!\left(1,\min\!\left(L,\operatorname{round}(w s)\right)\right), \quad
+  h' = \max\!\left(1,\min\!\left(L,\operatorname{round}(h s)\right)\right).
+  \label{eq:scale}
+\end{equation}
+Le redimensionnement utilise l'interpolation au plus proche voisin (\texttt{INTER\_NEAREST}) afin que l'image reste strictement binaire. La silhouette $w' \times h'$ est enfin centrée sur un fond noir $L \times L$ par remplissage de marges gauche/droite et haut/bas, avec un éventuel décalage d'un pixel lorsque la différence est impaire. Le rapport d'aspect est conservé et la main occupe la plus grande dimension possible de l'image.
+
+\section{Représentations : pixels bruts et descripteur HOG}
+\label{sec:representations}
+
+\subsection{Pixels bruts}
+
+La représentation la plus directe est l'aplatissement de la silhouette $64 \times 64$ en un vecteur ligne de $64^2 = 4\,096$ valeurs, normalisées dans $[0,1]$ :
+\begin{equation}
+  \mathbf{x}_{\text{pix}} = \frac{1}{255}\left(I(0,0), I(0,1), \dots, I(63,63)\right)^{\top} \in [0,1]^{4096}.
+  \label{eq:pixels}
+\end{equation}
+Cette représentation conserve toute l'information de forme et de position dans le cadre normalisé, mais elle est de grande dimension et sensible aux décalages résiduels et au bruit de contour.
+
+\subsection{Histogramme des orientations des gradients (HOG)}
+
+Le descripteur HOG, proposé par Dalal et Triggs \citep{dalal2005histograms}, décrit la forme par la distribution locale des orientations des gradients. Pour une image d'intensité $I$, les gradients horizontaux et verticaux $g_x$ et $g_y$ sont estimés par différences finies ; la magnitude et l'orientation (non signée, dans $[0,\pi[$) sont
+\begin{equation}
+  m(x,y) = \sqrt{g_x(x,y)^2 + g_y(x,y)^2}, \qquad
+  \theta(x,y) = \operatorname{atan2}\!\left(g_y(x,y), g_x(x,y)\right) \bmod \pi.
+  \label{eq:gradient}
+\end{equation}
+L'image est divisée en cellules de $8 \times 8$ pixels, soit $8 \times 8 = 64$ cellules pour une image $64 \times 64$. Dans chaque cellule, les orientations sont réparties sur $9$ classes (bins) couvrant $[0,\pi[$ ; un pixel contribue à deux classes voisines par interpolation linéaire, et l'histogramme est lissé spatialement par une interpolation bilinéaire entre cellules voisines.
+
+Les cellules sont regroupées en blocs de $2 \times 2$ cellules, avec un pas d'une cellule. Une image $8 \times 8$ de cellules produit donc $7 \times 7 = 49$ blocs. Le vecteur d'un bloc comporte $4 \times 9 = 36$ valeurs, normalisées selon la variante L2-Hys :
+\begin{equation}
+  \mathbf{v} \leftarrow \frac{\mathbf{v}}{\sqrt{\lVert \mathbf{v} \rVert_2^2 + \varepsilon^2}},
+  \qquad v_i \leftarrow \min(v_i, 0{,}2),
+  \qquad
+  \mathbf{v} \leftarrow \frac{\mathbf{v}}{\sqrt{\lVert \mathbf{v} \rVert_2^2 + \varepsilon^2}}.
+  \label{eq:l2hys}
+\end{equation}
+La dimension totale du descripteur est ainsi
+\begin{equation}
+  7 \times 7 \times 4 \times 9 = 1\,764.
+  \label{eq:hogdim}
+\end{equation}
+Le HOG est localement invariant aux variations d'éclairage et de contraste et tolère de petites déformations de contour, ce qui le rend adapté à des silhouettes de mains \citep{dalal2005histograms}. Il est calculé avec \texttt{skimage.feature.hog} \citep{skimage_hog,vanderwalt2014scikit} sur l'image convertie en flottants dans $[0,1]$.
+
+\section{Classifieur des \texorpdfstring{$k$}{k} plus proches voisins}
+\label{sec:knn}
+
+Le classifieur des $k$ plus proches voisins (k-NN) est une méthode non paramétrique : il mémorise l'ensemble d'entraînement $\{(\mathbf{x}_i, y_i)\}_{i=1}^{n}$ et, pour une nouvelle observation $\mathbf{x}$, calcule sa distance euclidienne à chaque exemple d'entraînement,
+\begin{equation}
+  d(\mathbf{x}, \mathbf{x}_i) = \lVert \mathbf{x} - \mathbf{x}_i \rVert_2 = \sqrt{\sum_{j=1}^{d} (x_j - x_{i,j})^2},
+  \label{eq:euclid}
+\end{equation}
+puis attribue la classe majoritaire parmi les $k$ exemples les plus proches \citep{cover1967nearest,duda2001pattern}. Le projet utilise $k=5$ (\texttt{KNeighborsClassifier(n\_neighbors=5)}) avec la distance euclidienne et des poids uniformes. Il n'y a pas de phase d'entraînement à proprement parler : le coût de prédiction dépend du nombre d'exemples ($500$) et de la dimension ($4\,096$ ou $1\,764$), ce qui explique les temps plus élevés observés pour M1 et M3. Le choix de $k=5$ est fixé a priori dans la configuration ; aucun réglage n'est effectué sur le participant de test.
+
+\section{Machine à vecteurs de support à noyau RBF}
+\label{sec:svm}
+
+La machine à vecteurs de support (SVM) cherche une frontière de décision qui maximise la marge entre classes \citep{cortes1995support,boser1992training}. Pour un problème binaire avec étiquettes $y_i \in \{-1,+1\}$, la formulation à marge souple dans l'espace des caractéristiques s'écrit
+\begin{equation}
+  \min_{\mathbf{w}, b, \boldsymbol{\xi}} \quad
+  \frac{1}{2}\lVert \mathbf{w} \rVert_2^2 + C\sum_{i=1}^{n}\xi_i
+  \quad\text{sous}\quad
+  y_i\left(\mathbf{w}^{\top}\phi(\mathbf{x}_i) + b\right) \ge 1 - \xi_i,
+  \quad \xi_i \ge 0,
+  \label{eq:svmprimal}
+\end{equation}
+où $C>0$ règle le compromis entre marge et erreurs d'entraînement, et $\phi$ est éventuellement une application non linéaire. Le problème dual ne fait intervenir que des produits scalaires $\phi(\mathbf{x}_i)^{\top}\phi(\mathbf{x}_j)$, remplacés par une fonction noyau $K(\mathbf{x}_i,\mathbf{x}_j)$. Le noyau gaussien à base radiale utilisé ici est
+\begin{equation}
+  K(\mathbf{x}, \mathbf{x}') = \exp\left(-\gamma \lVert \mathbf{x} - \mathbf{x}' \rVert_2^2\right),
+  \qquad \gamma > 0.
+  \label{eq:rbf}
+\end{equation}
+Avec \texttt{SVC(kernel='rbf', C=10.0, gamma='scale')}, la valeur de $\gamma$ est calculée automatiquement par scikit-learn comme
+\begin{equation}
+  \gamma = \frac{1}{d \cdot \operatorname{Var}(X_{\text{train}})},
+  \label{eq:gammascale}
+\end{equation}
+où $d$ est le nombre de caractéristiques et $\operatorname{Var}$ la variance des valeurs de la matrice d'entraînement \citep{sklearn_svc}. Les exemples dont le coefficient dual est non nul sont les vecteurs de support ; ils déterminent la frontière.
+
+Pour cinq classes, scikit-learn adopte la stratégie un contre un (OvO) : $\binom{5}{2}=10$ classifieurs binaires sont entraînés et leurs votes agrégés. Le projet utilise les paramètres fixés dans \file{config.py} pour M2 et M4, sans recherche d'hyperparamètres sur le test.
+
+\section{Protocole d'évaluation et métriques}
+\label{sec:theorie_eval}
+
+\subsection{Séparation par participant et fuite de données}
+
+Une évaluation honnête exige que les exemples de test soient indépendants des exemples d'entraînement. Lorsque plusieurs images proviennent de la même personne, un découpage aléatoire par image placerait des poses très similaires dans l'entraînement et le test et surestimerait la performance. C'est une forme de fuite de données \citep{kaufman2012leakage}. Le protocole retenu sépare donc les participants : \texttt{participant\_01} et \texttt{participant\_02} fournissent les 500 images d'entraînement, tandis que \texttt{participant\_03} fournit les 250 images de test et n'est utilisé ni pour l'entraînement ni pour le réglage. Le modèle final M4 est fixé a priori dans la configuration ; la comparaison des quatre modèles sur le test sert à rapporter des performances, pas à sélectionner le modèle.
+
+\subsection{Métriques par classe et métriques macro}
+
+Pour une classe $k$ considérée comme positive face aux quatre autres, on note $TP_k$ les vrais positifs, $FP_k$ les faux positifs, $FN_k$ les faux négatifs et $TN_k$ les vrais négatifs. La précision, le rappel et le F1-score sont
+\begin{equation}
+  P_k = \frac{TP_k}{TP_k + FP_k}, \qquad
+  R_k = \frac{TP_k}{TP_k + FN_k}, \qquad
+  F1_k = \frac{2 P_k R_k}{P_k + R_k}.
+  \label{eq:prf}
+\end{equation}
+Par convention (\texttt{zero\_division=0} dans scikit-learn \citep{pedregosa2011scikit}), un rapport dont le dénominateur est nul vaut 0. L'exactitude globale est la proportion d'images correctement classées :
+\begin{equation}
+  \mathrm{Acc} = \frac{1}{N}\sum_{i=1}^{N}\mathbf{1}\!\left[\hat y_i = y_i\right],
+  \label{eq:accuracy}
+\end{equation}
+où $N=250$ est le nombre d'images de test. Les moyennes macro sont les moyennes arithmétiques non pondérées des cinq classes :
+\begin{equation}
+  P_{\text{macro}} = \frac{1}{5}\sum_{k=1}^{5} P_k, \qquad
+  R_{\text{macro}} = \frac{1}{5}\sum_{k=1}^{5} R_k, \qquad
+  F1_{\text{macro}} = \frac{1}{5}\sum_{k=1}^{5} F1_k.
+  \label{eq:macro}
+\end{equation}
+La matrice de confusion $C$ est une matrice $5 \times 5$ dont l'élément $C_{ab}$ compte les images de geste réel $a$ prédites comme geste $b$ ; les éléments diagonaux sont les classifications correctes. La classe étant équilibrée (50 images par geste), l'exactitude et le rappel macro coïncident ici, ce que les tableaux permettent de vérifier.
+
+\subsection{Temps d'inférence}
+
+Le temps d'inférence est mesuré avec \texttt{time.perf\_counter} sur les 250 images de test déjà chargées en mémoire. Pour chaque modèle, un appel de préchauffage non chronométré est effectué, puis chaque image est traitée dans une boucle qui inclut l'extraction des caractéristiques et la prédiction, sans chargement disque ni segmentation. Le temps moyen par image est la somme des 250 durées divisée par 250. Ce protocole isole le coût propre de la représentation et du classifieur et permet une comparaison équitable entre M1 et M2 (pixels) et M3 et M4 (HOG).
+
+\subsection{Outils complémentaires d'analyse}
+
+Pour tenir compte de la variabilité d'échantillonnage sur $N=250$ images, le chapitre~\ref{chap:evaluation} complète les estimations par un intervalle de confiance de Wilson à 95\,\%, qui pour une proportion observée $\hat p$ et $z=1{,}96$ vaut
+\begin{equation}
+  \frac{\hat p + \frac{z^2}{2N}}{1+\frac{z^2}{N}}
+  \;\pm\;
+  \frac{z}{1+\frac{z^2}{N}}
+  \sqrt{\frac{\hat p(1-\hat p)}{N}+\frac{z^2}{4N^2}}.
+  \label{eq:wilson}
+\end{equation}
+Les écarts entre modèles sont en outre testés par un test exact de McNemar sur les paires discordantes : si $b$ images sont correctement classées par M4 seulement et $c$ par le modèle comparé seulement, la statistique $b$ suit, sous l'hypothèse d'égalité des erreurs, une loi binomiale de paramètres $(b+c, 1/2)$ pour le test exact bilatéral. Ces calculs sont effectués à partir des prédictions réelles des modèles sur les 250 images de test.

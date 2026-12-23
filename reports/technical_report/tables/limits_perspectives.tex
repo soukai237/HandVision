@@ -1,0 +1,23 @@
+% Limites observées et perspectives associées
+\begin{table}[H]
+\centering
+\small
+\caption{Limites identifiées à partir des résultats réels et perspectives correspondantes. Les valeurs chiffrées renvoient aux chapitres~\ref{chap:dataset} et~\ref{chap:evaluation}.}
+\label{tab:limits_perspectives}
+\begin{tabularx}{\textwidth}{@{}L{3.3cm}L{6.1cm}Y@{}}
+\toprule
+Limite observée & Constat chiffré ou fait & Perspective associée \\
+\midrule
+Dataset réduit et un seul participant de test & 3 participants, 750 images, 250 images de test issues de \texttt{participant\_03} ; IC 95\,\% de M4 : $[80{,}71\,;\,89{,}41]\,\%$ & Élargir le nombre de participants et de conditions ; validation croisée par participant (3 plis) pour consolider la variance. \\
+Variabilité entre sessions & M4 : $90{,}1\,\%$ en \texttt{s01} contre $79{,}6\,\%$ en \texttt{s02} ; \cls{thumbs_up} $80{,}0\,\%$ puis $36{,}0\,\%$ & Équilibrer les sessions, analyser les poses et collecter davantage d'exemples par session et par geste. \\
+Arrière-plan statique et seuil fixe & Différence $|I-B|>30$ dépendante de l'éclairage et d'un fond immobile ; recalibrage manuel par \texttt{b} & Recalibrage assisté, modèle d'arrière-plan adaptatif (moyenne glissante ou mélange de gaussiennes), normalisation d'illumination. \\
+Un seul plus grand contour & Une seule main gérée ; un objet ou une seconde main dans la ROI n'est pas traité & Suivi multi-contours et contrôles qualité automatiques en temps réel. \\
+Heuristique de coupe de l'avant-bras & Coupe appliquée uniquement si le masque touche le bord en une seule zone ; sinon la silhouette reste complète & Comparer à des méthodes par moments ou analyse en composantes principales, et mesurer l'effet sur les performances. \\
+Confusion \cls{thumbs_up} / \cls{fist} & 20 des 36 erreurs de M4 ; rappel de \cls{thumbs_up} : $58{,}0\,\%$ ; F1 $0{,}6988$ & Enrichir les exemples de pouce levé, tester des descripteurs plus fins, une classe de rejet ou des seuils de décision ajustés sur l'entraînement. \\
+Un seul découpage et hyperparamètres fixes & M4 fixé a priori ; écart M4--M2 non significatif ($p=0{,}8238$) ; pas de recherche d'hyperparamètres & Validation croisée par participant et protocole pré-enregistré pour comparer les modèles ; conserver M4 comme référence. \\
+Temps mesuré hors segmentation & $3{,}31$~ms par image pour M4 (extraction HOG + prédiction), une seule passe sur une machine donnée & Mesurer la latence complète de bout en bout, répéter les mesures et comparer plusieurs machines. \\
+Commandes simulées et délai de confirmation & Les commandes sont affichées et historisées sans pilote externe ; il faut 5 prédictions pour confirmer & Connecter de véritables actions système, rendre la fenêtre et le seuil configurables, conduire une étude utilisateur. \\
+Documentation historique partielle & Le README racine, \file{dataset/README.md}, \file{dataset/duplicates_report.csv} et d'anciens rapports contiennent des états obsolètes & Consolider la documentation ; l'état vérifié est consigné dans \file{AUDIT_PROJET.md}. \\
+\bottomrule
+\end{tabularx}
+\end{table}

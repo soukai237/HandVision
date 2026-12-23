@@ -1,0 +1,39 @@
+% Chapitre 10 — Conclusion
+\chapter{Conclusion}
+\label{chap:conclusion}
+
+\section{Rappel de la problématique et de la démarche}
+
+Ce projet avait pour objectif de concevoir, implémenter, entraîner, évaluer et exécuter un système de reconnaissance de gestes de la main en temps réel à partir d'une webcam, en utilisant exclusivement des méthodes classiques de vision artificielle et d'apprentissage automatique. Il s'agissait de segmenter une main sans détecteur pré-entraîné, de la normaliser malgré les variations de distance et d'orientation, de comparer plusieurs représentations et classifieurs dans des conditions honnêtes, puis d'intégrer le modèle retenu dans une application interactive.
+
+La démarche a suivi une chaîne complète et reproductible. Un arrière-plan vide est d'abord calibré dans une ROI $300 \times 300$ extraite d'un flux $640 \times 480$. Chaque main est segmentée par différence absolue avec ce fond, seuillage à $T=30$, ouverture et fermeture morphologiques avec un noyau $3 \times 3$, puis sélection du plus grand contour d'aire au moins égale à $1\,000$ pixels. L'avant-bras est coupé au poignet lorsque le masque touche le bord en une seule zone de contact, puis la silhouette est normalisée en $64 \times 64$ binaire centrée, en conservant le rapport d'aspect. Deux représentations en sont extraites : les pixels bruts normalisés (4\,096 dimensions) et un descripteur HOG (1\,764 dimensions) ; deux classifieurs sont évalués : k-NN à cinq voisins et SVM à noyau RBF ($C=10$, $\gamma=\text{scale}$). Quatre modèles M1 à M4 croisent ces choix, avec M4 (HOG + SVM RBF) fixé a priori comme modèle final.
+
+Le dataset réel comporte 750 silhouettes binaires $64 \times 64$ collectées auprès de trois participants, avec 50 images par geste et par participant réparties sur deux sessions. Le protocole sépare strictement les participants : les participants 01 et 02 fournissent les 500 images d'entraînement, le participant 03 constitue les 250 images de test réservées. Aucun paramètre n'est réglé sur le test.
+
+\section{Résultats principaux}
+
+Sur les 250 images du participant de test, le modèle final M4 obtient la meilleure exactitude ($85{,}60\,\%$, 214 images correctes sur 250) et le meilleur F1-score macro ($0{,}8534$), avec une précision macro de $0{,}8755$ et un temps moyen de $3{,}31$~ms par image pour l'extraction HOG et la prédiction. Les trois autres modèles obtiennent :
+
+\begin{itemize}
+  \item M2 (pixels + SVM RBF) : $84{,}80\,\%$ d'exactitude, F1 macro $0{,}8480$, $2{,}02$~ms par image, 38 erreurs ;
+  \item M3 (HOG + k-NN) : $79{,}20\,\%$ d'exactitude, F1 macro $0{,}7720$, $5{,}72$~ms par image, 52 erreurs ;
+  \item M1 (pixels + k-NN) : $69{,}20\,\%$ d'exactitude, F1 macro $0{,}6793$, $4{,}42$~ms par image, 77 erreurs.
+\end{itemize}
+
+Le gain de M4 par rapport à M1 et M3 est statistiquement significatif au test exact de McNemar ($p<0{,}0001$ et $p=0{,}0025$), mais l'écart avec M2 ne l'est pas ($p=0{,}8238$), les intervalles de confiance de Wilson à 95\,\% se recouvrant largement. Ce résultat nuance l'interprétation : M4 est le meilleur modèle observé et il était fixé a priori, mais les données de ce test unique ne permettent pas d'affirmer une supériorité généralisée sur M2. Le choix de M4 reste justifié par sa cohérence avec le protocole et par sa meilleure performance observée sur les classes \cls{open_hand} et \cls{two_fingers}.
+
+L'analyse par classe révèle un comportement très inégal. \cls{open_hand} est parfaitement reconnue (50/50, F1 $1{,}0000$), \cls{two_fingers} atteint un F1 de $0{,}9293$ (rappel $92\,\%$) et \cls{fist} un rappel de $98\,\%$ mais une précision de $67{,}12\,\%$. La difficulté majeure concerne \cls{thumbs_up} : rappel de $58\,\%$, F1 de $0{,}6988$, avec 20 des 36 erreurs de M4 correspondant à un pouce levé prédit comme un poing. La confusion entre \cls{thumbs_up} et \cls{fist} est présente dans les quatre modèles et constitue la principale limite de la représentation HOG sur ces silhouettes. L'analyse par session confirme la sensibilité aux conditions de présentation : l'exactitude de M4 passe de $90{,}14\,\%$ en \texttt{s01} à $79{,}63\,\%$ en \texttt{s02}, avec un rappel de \cls{thumbs_up} de $36{,}0\,\%$ dans la seconde session.
+
+Le modèle M4 a été intégré dans une application temps réel à tableau de bord $1300 \times 660$. L'application stabilise les prédictions par un vote majoritaire sur les cinq dernières frames (seuil de trois voix), ne déclenche chaque commande qu'une seule fois par geste confirmé, réarme les commandes et réinitialise l'historique lorsque la main disparaît, et n'appelle jamais le classifieur en l'absence de main ou avant calibration. Six captures réelles prises le 21 décembre 2026 montrent les cinq commandes (« Pause », « Sélectionner », « Suivant », « Lecture », « Valider ») attestées dans l'interface, un affichage de 29,1 à 30,3~FPS et le comportement correct en absence de main.
+
+Enfin, la qualité logicielle a été vérifiée par 130 tests unitaires, tous réussis en 27,67~s lors de la vérification finale, et par le contrôle automatique du dataset : 750 images sur 750 valides, aucune erreur ni avertissement, aucun doublon de contenu.
+
+\section{Apports, limites et perspectives}
+
+Le projet apporte un système complet et reproductible : code modulaire et testé, dataset réel équilibré, matrices de caractéristiques alignées et vérifiées par empreinte SHA-256, quatre modèles comparés dans un protocole strict par participant, résultats détaillés (métriques globales et par classe, matrices de confusion, erreurs, temps d'inférence, tests de significativité) et application temps réel fonctionnelle documentée par des captures réelles. La démarche illustre concrètement l'intérêt et les limites des méthodes classiques : sans apprentissage profond, un pipeline bien maîtrisé atteint $85{,}60\,\%$ d'exactitude sur un participant inconnu pour cinq gestes statiques, avec une latence compatible avec un flux caméra à 30~images/s.
+
+Les limites sont clairement identifiées : dataset réduit à trois participants et un seul contexte d'acquisition, test sur un seul participant, déséquilibre entre sessions, dépendance à un arrière-plan calibré et à un seuil fixe, heuristique de coupe de l'avant-bras, confusion \cls{thumbs_up}/\cls{fist}, absence de validation croisée et de journal de tests physiques systématiques, commandes simulées dans l'interface. Ces limites circonscrivent la portée des résultats sans en diminuer la validité dans le cadre expérimental défini.
+
+Les perspectives naturelles sont l'élargissement du dataset et la validation croisée par participant, l'amélioration de la robustesse de la segmentation, l'exploration de descripteurs et de classifieurs classiques complémentaires, la mesure de la latence de bout en bout et la conduite de tests utilisateurs. À plus long terme, la reconnaissance de gestes dynamiques et l'intégration de véritables actions système pourraient prolonger ce travail.
+
+En conclusion, le projet atteint les objectifs fixés : il fournit une chaîne de vision et de classification entièrement classique, honnêtement évaluée sur un participant réservé, un modèle final M4 opérationnel en temps réel et une documentation reproductible de l'ensemble des résultats. Les informations manquantes (noms des membres, encadrant, année universitaire à confirmer, liens du dépôt Git et des données et modèles privés) sont explicitement signalées en annexe~D et devront être complétées avant le dépôt officiel.

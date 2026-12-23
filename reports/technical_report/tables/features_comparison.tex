@@ -1,0 +1,15 @@
+% Comparaison des deux représentations
+\begin{table}[H]
+\centering
+\small
+\caption{Comparaison des deux représentations extraites des silhouettes binaires $64 \times 64$ et effectivement utilisées par les quatre modèles.}
+\label{tab:features_comparison}
+\begin{tabularx}{\textwidth}{@{}L{2.5cm}cL{4.6cm}Y@{}}
+\toprule
+Représentation & Dimension & Calcul dans \file{features.py} & Propriétés et intérêt \\
+\midrule
+Pixels bruts & 4\,096 & Aplatissement de la silhouette $64 \times 64$ puis division par 255 (valeurs 0 ou 1 en \texttt{float64}) & Conserve la position exacte de chaque pixel ; simple et sans paramètre ; sensible aux petits décalages, à l'inclinaison et au bruit de contour. \\
+HOG & 1\,764 & \texttt{skimage.feature.hog} : 9 orientations, cellules $8 \times 8$, blocs $2 \times 2$, pas d'une cellule, normalisation L2-Hys & Décrit la distribution locale des orientations des gradients ; tolère de petites déformations et variations de contraste ; dimension réduite et structure spatiale préservée. \\
+\bottomrule
+\end{tabularx}
+\end{table}

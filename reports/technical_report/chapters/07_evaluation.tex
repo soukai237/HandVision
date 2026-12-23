@@ -1,0 +1,157 @@
+% Chapitre 7 — Apprentissage et évaluation
+\chapter{Apprentissage et évaluation}
+\label{chap:evaluation}
+
+Ce chapitre présente le protocole d'évaluation, les performances globales et par classe des quatre modèles, les matrices de confusion, l'analyse des erreurs et la robustesse du modèle final entre les deux sessions de collecte du participant de test. Toutes les valeurs rapportées proviennent des fichiers réellement produits par \file{evaluate.py} le 21 décembre 2026 et des prédictions sauvegardées par \file{train.py}.
+
+\section{Protocole d'évaluation}
+\label{sec:protocole}
+
+\subsection{Séparation stricte par participant}
+
+Le dataset est découpé une seule fois, selon les participants et non selon les images. Les 500 images de \texttt{participant\_01} et \texttt{participant\_02} (250 chacun, 100 par geste) constituent l'ensemble d'entraînement. Les 250 images de \texttt{participant\_03} (50 par geste) constituent l'ensemble de test réservé. La fonction \texttt{split\_by\_participant} vérifie que les deux ensembles de participants sont non vides, disjoints et qu'aucun participant hors protocole n'est présent. L'évaluation recharge les métadonnées et refuse tout modèle dont les participants d'entraînement incluraient un participant de test ou dont l'indicateur \texttt{test\_used\_for\_training\_or\_tuning} serait différent de \texttt{false}.
+
+Aucun paramètre n'a été choisi à partir des images de test : $k=5$ pour k-NN, $C=10$ et $\gamma=\text{scale}$ pour le SVM, ainsi que le choix de M4 comme modèle final, sont fixés dans \file{config.py} avant l'évaluation. Les quatre modèles sont entraînés sur exactement les mêmes 500 images, avec les mêmes caractéristiques préalablement calculées sur l'ensemble du dataset. L'évaluation complète porte l'horodatage \texttt{2026-12-21T20:37:26+00:00}. Le modèle final \file{final_model.joblib} est vérifié comme identique à M4.
+
+\subsection{Mesure du temps d'inférence}
+
+Le temps d'inférence est mesuré sur les 250 images de test, déjà chargées en silhouettes $64 \times 64$ avant le chronométrage. Pour chaque modèle, un premier appel non chronométré sert de préchauffage, puis les 250 images sont traitées dans l'ordre fixe des indices de test. Pour chaque image, le chronomètre \texttt{time.perf\_counter} encadre l'appel à \texttt{predict\_gesture}, qui extrait le vecteur de caractéristiques (pixels ou HOG selon le modèle) puis appelle la prédiction du classifieur. Le temps moyen par image est la moyenne des 250 durées. Ce protocole isole le coût propre de la représentation et du classifieur : ni la lecture des fichiers PNG, ni la segmentation webcam, ni l'affichage ne sont inclus. Il permet une comparaison directe de M1 et M2 entre eux et de M3 et M4 entre eux, et l'évaluation du surcoût du HOG et du SVM.
+
+\subsection{Métriques et analyses complémentaires}
+
+Pour chaque modèle, \file{evaluate.py} calcule l'exactitude, la précision, le rappel et le F1-score macro, les mêmes métriques par classe (avec \texttt{zero\_division=0}), la matrice de confusion $5 \times 5$ dans l'ordre des classes, et la liste détaillée des images mal classées avec les confusions les plus fréquentes. Ces résultats sont écrits dans \file{results/metrics/evaluation_metrics.json}, dans les fichiers \file{M*_metrics.json} et \file{M*_misclassified.json}, dans les rapports de classification texte, dans les matrices de confusion CSV et dans les figures du dossier \file{results/}.
+
+Deux analyses complémentaires ont été recalculées directement à partir des prédictions réelles des quatre modèles sur les 250 images de test : les intervalles de confiance de Wilson à 95\,\% de l'exactitude et les tests exacts de McNemar comparant M4 aux trois autres modèles. Ces calculs ne remplacent pas les métriques officielles ; ils en précisent l'incertitude d'échantillonnage et la significativité des écarts observés.
+
+\section{Résultats globaux}
+\label{sec:resultats_globaux}
+
+Le tableau~\ref{tab:global_metrics} et la figure~\ref{fig:comparison_metrics} présentent les performances globales des quatre modèles. La figure~\ref{fig:comparison_inference_time} montre les temps moyens d'inférence.
+
+\input{tables/global_metrics}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.86\textwidth]{comparison_metrics.png}
+\caption{Comparaison réelle des quatre modèles sur les 250 images de test du participant 03 : exactitude, précision macro, rappel macro et F1-score macro. Figure produite par \file{evaluate.py} à partir des métriques sauvegardées.}
+\label{fig:comparison_metrics}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.78\textwidth]{comparison_inference_time.png}
+\caption{Temps moyen d'inférence par image (extraction des caractéristiques et prédiction, images de test préchargées) pour les quatre modèles. Figure produite par \file{evaluate.py}.}
+\label{fig:comparison_inference_time}
+\end{figure}
+
+Plusieurs constats se dégagent de ces résultats :
+
+\begin{itemize}
+  \item \textbf{Meilleure exactitude et meilleur F1 pour M4.} Le modèle final HOG + SVM RBF classe correctement 214 images sur 250, soit une exactitude de $85{,}60\,\%$, avec une précision macro de $0{,}8755$, un rappel macro de $0{,}8560$ et un F1 macro de $0{,}8534$. Il commet 36 erreurs.
+  \item \textbf{M2 est proche en exactitude.} Pixels + SVM RBF atteint $84{,}80\,\%$ (212 images correctes, 38 erreurs), avec une précision macro de $0{,}8653$ et un F1 macro de $0{,}8480$. L'écart avec M4 n'est que de deux images correctement classées, soit 0,8 point de pourcentage.
+  \item \textbf{Les k-NN sont distancés.} Pixels + k-NN (M1) obtient $69{,}20\,\%$ (77 erreurs) et HOG + k-NN (M3) $79{,}20\,\%$ (52 erreurs). Pour une même représentation, remplacer k-NN par un SVM RBF apporte $+15{,}6$ points avec les pixels et $+6{,}4$ points avec le HOG. Pour un même classifieur k-NN, le HOG apporte $+10{,}0$ points par rapport aux pixels ; pour le SVM, le gain du HOG sur les pixels est plus modeste ($+0{,}8$ point).
+  \item \textbf{Temps d'inférence contrastés.} M2 (pixels + SVM) est le plus rapide avec $2{,}02$~ms par image, suivi de M4 ($3{,}31$~ms), M1 ($4{,}42$~ms) et M3 ($5{,}72$~ms). Le HOG ajoute environ 1,3~ms par image à caractéristiques et classifieur comparables (M3 contre M1 : $+1{,}30$~ms ; M4 contre M2 : $+1{,}29$~ms). À représentation comparable, le SVM prédit environ 2,4~ms plus vite que le k-NN, qui doit parcourir les 500 exemples d'entraînement.
+  \item \textbf{Totaux chronométrés.} Les temps cumulés sur les 250 images sont de $1{,}105$~s pour M1, $0{,}504$~s pour M2, $1{,}429$~s pour M3 et $0{,}826$~s pour M4. Le modèle final traite donc ses 250 images en moins d'une seconde au niveau caractéristiques et prédiction, sans compter la segmentation et l'affichage.
+\end{itemize}
+
+\subsection{Incertitude et significativité des écarts}
+
+Le tableau~\ref{tab:significance} donne les intervalles de confiance de Wilson à 95\,\% et les tests exacts de McNemar. Les intervalles de confiance se recouvrent largement entre M4, M2 et M3, ce qui reflète la taille limitée de l'échantillon de test (250 images). Le test de McNemar, qui porte sur les paires d'images discordantes, est en revanche plus sensible aux différences systématiques.
+
+\input{tables/significance}
+
+L'écart entre M4 et M1 est très significatif ($p<0{,}0001$ : 49 images correctement classées par M4 seul contre 8 par M1 seul). L'écart entre M4 et M3 l'est aussi ($p=0{,}0025$ : 21 contre 5). En revanche, l'écart entre M4 et M2 n'est pas significatif ($p=0{,}8238$ : 11 images où M4 est seule correcte contre 9 où M2 est seule correcte, soit 20 images discordantes). Autrement dit, sur ce jeu de test unique de 250 images, la supériorité de M4 sur M2 en exactitude n'est pas établie statistiquement. M4 reste néanmoins le modèle final parce qu'il a été fixé a priori dans la configuration ; cette absence de significativité est rapportée telle quelle et nuance l'interprétation du classement.
+
+\section{Performances par geste et analyse des erreurs}
+\label{sec:analyse_erreurs}
+
+\subsection{Performances par classe}
+
+Le tableau~\ref{tab:per_class_f1} compare les F1-scores par geste des quatre modèles, le tableau~\ref{tab:m4_per_class} détaille les métriques du modèle final et la figure~\ref{fig:per_class_f1} en donne une représentation issue des valeurs réelles.
+
+\input{tables/per_class_f1}
+
+\input{tables/m4_per_class}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.86\textwidth]{per_class_f1.png}
+\caption{F1-score par geste et par modèle sur les 50 images de test de chaque classe, représenté à partir des valeurs réelles de \file{evaluation_metrics.json}.}
+\label{fig:per_class_f1}
+\end{figure}
+
+Pour le modèle final M4, les performances sont très inégales selon les gestes :
+
+\begin{itemize}
+  \item \cls{open_hand} est parfaitement reconnue : 50 images sur 50, précision, rappel et F1 égaux à 1. Aucune image d'une autre classe n'est prédite \cls{open_hand}. C'est le seul geste sans aucune erreur pour M4.
+  \item \cls{two_fingers} obtient le meilleur F1 parmi les classes imparfaites ($0{,}9293$) avec une précision de $0{,}9388$ et un rappel de $0{,}9200$ : 46 images correctes sur 50, les 4 erreurs étant toutes prédites \cls{one_finger}.
+  \item \cls{fist} atteint un rappel élevé ($0{,}9800$, 49 images correctes sur 50) mais une précision faible ($0{,}6712$) : 24 images d'autres gestes sont prédites \cls{fist}, dont 20 \cls{thumbs_up} et 4 \cls{one_finger}. Le modèle a donc tendance à attribuer la classe \cls{fist} à des mains compactes ambiguës.
+  \item \cls{one_finger} obtient une précision de $0{,}8889$ et un rappel de $0{,}8000$ (40 images correctes sur 50). Ses 10 erreurs se répartissent en 4 prédictions \cls{fist}, 3 \cls{thumbs_up} et 3 \cls{two_fingers}.
+  \item \cls{thumbs_up} est la classe la plus difficile : rappel de $0{,}5800$ (29 images correctes sur 50), F1 de $0{,}6988$, pour 21 erreurs dont 20 prédictions \cls{fist} et 1 prédiction \cls{one_finger}. Sa précision reste élevée ($0{,}8788$) car peu d'images d'autres classes sont prédites \cls{thumbs_up}.
+\end{itemize}
+
+La comparaison des modèles nuance le classement global. M2 commet moins d'erreurs que M4 sur \cls{thumbs_up} (16 contre 21) et sur \cls{one_finger} (8 contre 10), mais davantage sur \cls{two_fingers} (10 contre 4) et \cls{open_hand} (3 contre 0). M3 est le plus faible sur \cls{thumbs_up} (36 erreurs, F1 $0{,}4242$), tandis que M1 échoue surtout sur \cls{open_hand} (23 erreurs, rappel $54\,\%$) et \cls{thumbs_up} (30 erreurs). Le tableau~\ref{tab:errors_by_class} et la figure~\ref{fig:errors_by_class} récapitulent la répartition des erreurs par geste réellement présenté.
+
+\input{tables/errors_by_class}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.86\textwidth]{errors_by_true_class.png}
+\caption{Nombre d'images mal classées par geste réellement présenté et par modèle (50 images par geste), extrait des fichiers réels \file{M*_misclassified.json}.}
+\label{fig:errors_by_class}
+\end{figure}
+
+\subsection{Matrices de confusion}
+
+Le tableau~\ref{tab:confusion_matrices} donne les quatre matrices de confusion et la figure~\ref{fig:confusion_M4} montre la matrice du modèle final telle qu'elle est produite par \file{evaluate.py}.
+
+\input{tables/confusion_matrices}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.62\textwidth]{confusion_matrix_M4.png}
+\caption{Matrice de confusion réelle du modèle final M4 (HOG + SVM RBF) sur les 250 images de test du participant 03. Les lignes correspondent au geste réel et les colonnes au geste prédit ; la diagonale compte les classifications correctes.}
+\label{fig:confusion_M4}
+\end{figure}
+
+La lecture comparée des matrices met en évidence des structures d'erreurs stables :
+
+\begin{itemize}
+  \item la confusion \cls{thumbs_up} $\rightarrow$ \cls{fist} est présente dans les quatre modèles (26 cas pour M1, 15 pour M2, 29 pour M3 et 20 pour M4) : elle constitue l'erreur dominante de M4 (20 de ses 36 erreurs, soit $55{,}6\,\%$) et traduit un recouvrement de forme entre un poing fermé et un pouce levé lorsque les autres doigts sont repliés ;
+  \item les k-NN confondent fréquemment \cls{two_fingers} avec \cls{one_finger} (17 cas pour M1, 8 pour M3), ce que le SVM réduit (10 pour M2, 4 pour M4) ;
+  \item M1 produit 22 confusions \cls{open_hand} $\rightarrow$ \cls{two_fingers} et 23 erreurs sur \cls{open_hand}, alors que M2, M3 et M4 ne produisent respectivement que 3, 1 et 0 erreur sur cette classe ;
+  \item le sens de la confusion \cls{thumbs_up}/\cls{fist} est très asymétrique pour M4 : 20 \cls{thumbs_up} prédits \cls{fist}, contre 1 \cls{fist} prédit \cls{thumbs_up}. Le classifieur privilégie la classe \cls{fist} pour les silhouettes compactes.
+\end{itemize}
+
+\subsection{Exemples réels d'erreurs du modèle final}
+
+La figure~\ref{fig:misclassified_M4} reproduit la planche d'exemples mal classés générée pour M4 à partir des images réelles du dataset. Chaque tuile indique le geste réel, la prédiction du modèle et le nom du fichier source.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.94\textwidth]{misclassified_M4.png}
+\caption{Planche réelle de huit erreurs du modèle final M4 (HOG + SVM RBF), produite par \file{evaluate.py} à partir des images de test du participant 03. De gauche à droite et de haut en bas : \cls{fist} prédit \cls{thumbs_up} (\file{s01_0015.png}), \cls{one_finger} prédit \cls{fist} (\file{s01_0008.png}), \cls{one_finger} prédit \cls{thumbs_up} (\file{s01_0005.png}), \cls{one_finger} prédit \cls{two_fingers} (\file{s01_0012.png}), \cls{thumbs_up} prédit \cls{fist} (\file{s01_0007.png}), \cls{thumbs_up} prédit \cls{one_finger} (\file{s02_0015.png}), \cls{two_fingers} prédit \cls{one_finger} (\file{s02_0001.png}) et \cls{one_finger} prédit \cls{fist} (\file{s01_0029.png}).}
+\label{fig:misclassified_M4}
+\end{figure}
+
+L'examen de ces silhouettes explique plusieurs erreurs. Sur \file{s01_0015.png} (poing prédit \cls{thumbs_up}), un relief latéral évoque un pouce ; sur \file{s01_0007.png} et \file{s02_0015.png} (pouce prédit \cls{fist} ou \cls{one_finger}), la main est très fermée et le pouce est peu distinct du reste de la silhouette. Les erreurs \cls{one_finger} montrent des index plus ou moins inclinés ou des doigts repliés dont les contours se rapprochent du poing ou de deux doigts. Pour \file{s02_0001.png}, le geste \cls{two_fingers} est saisi avec une orientation très horizontale et un doigt replié qui rend la silhouette proche de \cls{one_finger}. Ces exemples illustrent la limite principale de la représentation : lorsque la segmentation produit une silhouette compacte ou asymétrique, le HOG et le SVM ne disposent plus que d'indices de contour locaux pour trancher.
+
+\section{Robustesse du modèle final entre les deux sessions}
+\label{sec:session_analysis}
+
+Le participant de test a fourni 142 images en session \texttt{s01} et 108 en session \texttt{s02}. Le tableau~\ref{tab:m4_by_session} détaille l'exactitude de M4 par geste et par session.
+
+\input{tables/m4_by_session}
+
+Globalement, M4 atteint $90{,}14\,\%$ en \texttt{s01} (128/142) contre $79{,}63\,\%$ en \texttt{s02} (86/108), soit une baisse de 10,5 points. Cette différence s'explique surtout par deux classes :
+
+\begin{itemize}
+  \item \cls{thumbs_up} passe de $80{,}0\,\%$ en \texttt{s01} (20/25) à $36{,}0\,\%$ en \texttt{s02} (9/25) ; 16 des 21 erreurs de cette classe sur l'ensemble du test sont commises en \texttt{s02} ;
+  \item \cls{two_fingers} passe de $100\,\%$ en \texttt{s01} (31/31) à $78{,}9\,\%$ en \texttt{s02} (15/19) ; les 4 erreurs de cette classe sont toutes en \texttt{s02}.
+\end{itemize}
+
+\`A l'inverse, \cls{fist} est mieux reconnu en \texttt{s02} ($100\,\%$ contre $96{,}0\,\%$ en \texttt{s01}), \cls{open_hand} reste parfait dans les deux sessions, et \cls{one_finger} est même mieux reconnu en \texttt{s02} ($89{,}5\,\%$ contre $74{,}2\,\%$). Les tailles par classe variant fortement d'une session à l'autre (par exemple 31 images \cls{two_fingers} en \texttt{s01} contre 19 en \texttt{s02}), ces chiffres sont descriptifs et ne permettent pas d'attribuer la baisse à la session elle-même : elle peut refléter des poses, des éclairages ou des distances différentes, ainsi qu'une variance d'échantillonnage sur des effectifs réduits. Cette analyse souligne néanmoins la sensibilité du modèle final à la variabilité de présentation du geste \cls{thumbs_up}.
+
+\section{Synthèse}
+
+Sur les 250 images du participant de test réservé, M4 (HOG + SVM RBF) obtient la meilleure exactitude ($85{,}60\,\%$) et le meilleur F1 macro ($0{,}8534$), devant M2 ($84{,}80\,\%$), M3 ($79{,}20\,\%$) et M1 ($69{,}20\,\%$). L'écart avec M2 n'est pas statistiquement significatif sur cet échantillon, alors que les écarts avec M1 et M3 le sont. Le modèle final est très performant sur \cls{open_hand} et \cls{two_fingers}, mais limité sur \cls{thumbs_up} (rappel $58\,\%$), principalement confondu avec \cls{fist}. Ces résultats, obtenus sur un seul participant de test et 250 images, doivent être interprétés à la lumière des limites du dataset et du protocole discutées au chapitre~\ref{chap:tests}.

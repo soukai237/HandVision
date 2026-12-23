@@ -1,0 +1,118 @@
+% Chapitre 6 — Caractéristiques et modèles
+\chapter{Caractéristiques et modèles}
+\label{chap:modeles}
+
+Ce chapitre décrit la transformation des silhouettes normalisées en vecteurs exploitables par les classifieurs, la construction des matrices de caractéristiques et les quatre modèles comparés. Il précise également les métadonnées et les contrôles qui garantissent qu'un modèle donné correspond bien à une version identifiée du dataset et au protocole d'évaluation défini.
+
+\section{Deux représentations pour une même silhouette}
+\label{sec:features}
+
+Toutes les images du dataset sont des silhouettes binaires $64 \times 64$. Avant tout calcul, la fonction \texttt{validate\_silhouette} de \file{features.py} vérifie que l'entrée est un tableau NumPy de forme $(64,64)$, de type \texttt{uint8}, à valeurs uniquement dans $\{0,255\}$, et non vide. Deux représentations en sont extraites pour les mêmes 750 images, sans aucun paramètre appris sur les données.
+
+\subsection{Pixels bruts}
+
+La fonction \texttt{extract\_pixels} aplatit la silhouette en un vecteur de longueur $64^2 = 4\,096$ et divise ses valeurs par 255. Comme l'image est binaire, chaque composante vaut exactement 0 ou 1 : le vecteur est l'indicatrice binaire des pixels blancs, stockée en \texttt{float64}. Il n'y a ni centrage, ni réduction de dimension, ni normalisation statistique supplémentaire. Cette représentation conserve intégralement la géométrie de la silhouette dans le cadre normalisé ; deux images dont la main est décalée de quelques pixels ont des vecteurs très différents.
+
+\subsection{Descripteur HOG}
+
+La fonction \texttt{extract\_hog} convertit la silhouette en flottants dans $[0,1]$ (division par 255) puis appelle \texttt{skimage.feature.hog} \citep{skimage_hog,vanderwalt2014scikit} avec les paramètres fixés dans \file{config.py} : 9 orientations, cellules de $8 \times 8$ pixels, blocs de $2 \times 2$ cellules, normalisation \texttt{L2-Hys}. La dimension attendue est contrôlée après calcul : si le vecteur n'a pas exactement 1\,764 composantes, une \texttt{FeatureError} est levée. Le descripteur est donc structuré en $7 \times 7$ blocs, chacun contenant $2 \times 2$ cellules de 9 classes d'orientations, soit $49 \times 4 \times 9 = 1\,764$ valeurs.
+
+La figure~\ref{fig:hog_examples} montre, pour chacune des cinq classes, une silhouette réelle et l'image HOG correspondante (visualisation des orientations dominantes par bloc). Les contours de la paume, des doigts et du poignet apparaissent comme des zones de gradients intenses et orientés ; les régions intérieures uniformes, noires ou blanches, ne produisent presque aucun gradient. Le HOG résume donc la forme par ses contours et leurs orientations locales plutôt que par la position exacte de chaque pixel.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.46\textwidth]{hog_examples.png}
+\caption{Exemples réels de silhouettes (colonne de gauche) et de leur image HOG (colonne de droite) pour les cinq gestes. Chaque exemple est la première image de la session \texttt{s01} de \texttt{participant\_01} pour le geste concerné, sans retouche ; la visualisation est produite par \texttt{skimage.feature.hog} avec les paramètres du projet.}
+\label{fig:hog_examples}
+\end{figure}
+
+Le tableau~\ref{tab:features_comparison} résume les deux représentations. Leur différence de dimension (4\,096 contre 1\,764) et de nature (valeurs spatiales brutes contre histogrammes locaux d'orientations) motive la comparaison expérimentale des classifieurs sur chacune d'elles.
+
+\input{tables/features_comparison}
+
+\section{Construction des matrices alignées et intégrité des données}
+\label{sec:matrices}
+
+La fonction \texttt{discover\_samples} parcourt \file{dataset/} dans un ordre strictement déterministe : dossiers \texttt{participant\_XX} triés par nom, puis classes dans l'ordre de \texttt{config.CLASSES}, puis fichiers PNG triés par nom (insensible à la casse). Chaque échantillon est décrit par son chemin relatif au dataset, son participant, son étiquette entière (0 pour \cls{fist}, 1 pour \cls{one_finger}, etc.) et le nom de sa classe.
+
+La fonction \texttt{build\_feature\_matrices} construit ensuite, sur cette liste unique de 750 enregistrements, les cinq tableaux suivants :
+
+\begin{itemize}
+  \item \texttt{X\_pixels} : matrice $(750, 4096)$ de type \texttt{float64} ;
+  \item \texttt{X\_hog} : matrice $(750, 1764)$ de type \texttt{float64} ;
+  \item \texttt{y} : vecteur $(750,)$ d'étiquettes entières \texttt{int64} ;
+  \item \texttt{participants} : vecteur $(750,)$ de noms de participants ;
+  \item \texttt{image\_paths} : vecteur $(750,)$ de chemins relatifs.
+\end{itemize}
+
+Les deux matrices sont remplies dans la même boucle et à partir de la même silhouette chargée : la ligne $i$ de \texttt{X\_pixels} et la ligne $i$ de \texttt{X\_hog} décrivent exactement la même image, ce que les tests unitaires vérifient. L'alignement avec \texttt{y}, \texttt{participants} et \texttt{image\_paths} est donc garanti par construction.
+
+L'empreinte SHA-256 du dataset, notée $H$, est calculée en parcourant les enregistrements dans cet ordre : pour chacun, le chemin relatif encodé en UTF-8, un octet nul, le contenu binaire du fichier PNG, puis un octet nul sont ajoutés au condensat. La valeur obtenue est
+
+\begin{center}
+\small\ttfamily
+5997f79f0978d62eb8871631dcd8e636d7ddffbb37894851aa7c063d9599dbd7
+\end{center}
+
+\noindent Elle est enregistrée dans \file{results/features/feature_metadata.json}, avec les formes, types, dimensions, paramètres des caractéristiques et l'horodatage de création (\file{2026-12-21T20:26:54+00:00}). La fonction \texttt{load\_feature\_matrices} vérifie à la lecture la cohérence des classes et des formes. Surtout, \texttt{load\_or\_build\_feature\_bundle} compare l'empreinte du dataset courant à celle du cache : si elles diffèrent, les matrices sont reconstruites plutôt que réutilisées. Un modèle ne peut donc pas être entraîné sur un cache obsolète sans que le code le signale.
+
+\section{Quatre modèles selon un plan factoriel \texorpdfstring{$2 \times 2$}{2 x 2}}
+\label{sec:modeles_definitions}
+
+Les quatre modèles comparés croisent deux représentations (pixels bruts, HOG) et deux classifieurs (k-NN, SVM à noyau RBF), comme le montre le tableau~\ref{tab:model_specs}. Ce plan expérimental permet de distinguer l'effet de la représentation de celui du classifieur, à nombre d'images d'entraînement et de test identique. Tous les hyperparamètres sont fixés dans \file{config.py} avant l'évaluation ; M4 (HOG + SVM RBF) est désigné comme modèle final dans \texttt{FINAL\_MODEL\_ID}, sans recours aux données de test pour ce choix.
+
+\input{tables/model_specs}
+
+\subsection{M1 et M3 : k-NN à cinq voisins}
+
+Les modèles M1 et M3 utilisent \texttt{KNeighborsClassifier(n\_neighbors=5)} avec les réglages par défaut de scikit-learn \citep{pedregosa2011scikit} : distance euclidienne et poids uniformes. Le classifieur mémorise les 500 exemples d'entraînement et, pour chaque image test, recherche les cinq voisins les plus proches dans l'espace des caractéristiques (4\,096 dimensions pour M1, 1\,764 pour M3). La classe majoritaire parmi ces cinq voisins est prédite. Aucun apprentissage paramétrique n'a lieu, mais la prédiction doit parcourir les 500 exemples et calculer les distances, ce qui explique les temps mesurés au chapitre~\ref{chap:evaluation}.
+
+\subsection{M2 et M4 : SVM à noyau RBF}
+
+Les modèles M2 et M4 utilisent \texttt{SVC(kernel='rbf', C=10.0, gamma='scale')} \citep{cortes1995support,sklearn_svc}. Pour cinq classes, scikit-learn résout dix problèmes binaires en stratégie un contre un (chaque paire de classes) et agrège les votes. La pénalité $C=10$ autorise une marge souple relativement peu contrainte sur les erreurs d'entraînement ; $\gamma=\text{scale}$ est calculé comme $1/(d\,\operatorname{Var}(X_{\text{train}}))$. Aucun prétraitement statistique supplémentaire (centrage ou réduction) n'est appliqué au-delà de la normalisation propre à chaque représentation (division par 255 pour les pixels, L2-Hys pour le HOG). Seuls les exemples dont le coefficient dual est non nul — les vecteurs de support — sont conservés pour la prédiction.
+
+\section{Entraînement, sérialisation et métadonnées}
+\label{sec:entrainement}
+
+La fonction \texttt{train\_all\_models} de \file{train.py} charge les matrices de caractéristiques, sépare les indices par participant (chapitre~\ref{chap:evaluation}), vérifie la présence des cinq classes dans chaque sous-ensemble, puis entraîne successivement M1 à M4 sur les seuls 500 exemples des participants 01 et 02. Chaque estimateur est sauvegardé dans \file{models/} avec \texttt{joblib.dump(..., compress=3)} \citep{joblib_docs}, accompagné d'un fichier JSON de métadonnées. M4 est ensuite copié vers \file{models/final_model.joblib} et \file{models/final_model.json}. Les horodatages d'entraînement sont le 21 décembre 2026 à 20:32:41 UTC pour M1 et M2 et 20:32:42 UTC pour M3 et M4.
+
+Le tableau~\ref{tab:model_artifacts} présente les artefacts réellement produits. Les tailles des fichiers ne mesurent pas la mémoire vive du modèle : elles dépendent de la compression Joblib et du contenu sérialisé. Les k-NN (M1, M3) stockent les 500 vecteurs d'entraînement, d'où un fichier M3 plus volumineux que M4 malgré une dimension deux fois plus faible ; les SVM ne conservent que les vecteurs de support (416 pour M2, 412 pour M4) et les coefficients associés.
+
+\input{tables/model_artifacts}
+
+Le fichier de métadonnées de M4, reproduit de façon synthétique au tableau~\ref{tab:metadata_fields}, documente le modèle et le protocole. Les quatre fichiers JSON partagent la même structure ; ils diffèrent par l'identité du modèle, ses paramètres, son horodatage et, pour \texttt{is\_final\_model}, par la valeur \texttt{true} réservée à M4.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Principaux champs des métadonnées JSON d'un modèle (exemple de M4, \file{models/M4_hog_svm.json}).}
+\label{tab:metadata_fields}
+\begin{tabularx}{\textwidth}{@{}L{4.4cm}Y@{}}
+\toprule
+Champ & Contenu et rôle \\
+\midrule
+\texttt{model\_id}, \texttt{name} & ``M4'', ``HOG + SVM (RBF)'' : identification du modèle \\
+\texttt{is\_final\_model} & \texttt{true} pour M4 et \texttt{final\_model.json}, \texttt{false} pour M1--M3 \\
+\texttt{feature\_type}, \texttt{feature\_params}, \texttt{feature\_dim} & ``hog'', paramètres HOG, dimension 1\,764 \\
+\texttt{classifier\_type}, \texttt{classifier\_params} & ``svm'', noyau RBF, $C=10$, $\gamma=\text{scale}$ \\
+\texttt{classes} & Liste ordonnée des cinq classes, contrôlée au chargement \\
+\texttt{training\_date} & Horodatage ISO 8601 de l'entraînement (UTC) \\
+\texttt{training\_participants} & \texttt{participant\_01}, \texttt{participant\_02} \\
+\texttt{split\_protocol} & Participants d'entraînement, participant de test réservé, \texttt{test\_used\_for\_training\_or\_tuning = false}, \texttt{final\_model\_fixed\_in\_advance = M4} \\
+\texttt{dataset\_info} & 750 images au total, 500 d'entraînement, 250 de test, effectifs par classe (150 au total, 100 en entraînement) \\
+\texttt{dataset\_fingerprint} & Empreinte SHA-256 du dataset utilisé \\
+\texttt{sklearn\_version} & Version de scikit-learn (1.9.1) \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Chargement contrôlé et prédiction partagée}
+\label{sec:chargement}
+
+La fonction \texttt{load\_model\_with\_metadata} est l'unique point d'entrée pour charger un modèle dans l'évaluation et dans l'application. Elle vérifie la présence des deux fichiers, la cohérence de l'identifiant, des classes avec \texttt{config.CLASSES}, du type et de la dimension des caractéristiques avec l'estimateur chargé, ainsi que la présence des étiquettes attendues dans le classifieur. Une incohérence lève une \texttt{TrainingError} explicite plutôt que de produire une prédiction silencieusement fausse.
+
+La prédiction est centralisée par \texttt{predict\_gesture(estimator, metadata, silhouette)} : selon \texttt{metadata['feature\_type']}, elle extrait le vecteur pixels ou HOG de la silhouette, le présente comme une ligne unique au classifieur et retourne le nom de la classe prédite. L'évaluation chronométrée et l'application temps réel appellent exactement cette fonction. Les temps mesurés au chapitre~\ref{chap:evaluation} et les prédictions observées dans l'application correspondent donc au même chemin de calcul, sans duplication susceptible de diverger.
+
+\section{Synthèse}
+
+Le projet compare deux représentations complémentaires et deux familles de classifieurs sur exactement les mêmes 750 images et dans un cadre entièrement reproductible : ordre de parcours déterministe, empreinte SHA-256 du dataset, métadonnées complètes, contrôle de cohérence au chargement et fonction de prédiction partagée. Le choix de M4 comme modèle final est inscrit dans la configuration avant l'évaluation ; les performances respectives des quatre modèles sont présentées et discutées au chapitre suivant.

@@ -1,0 +1,116 @@
+% Chapitre 5 — Dataset
+\chapter{Dataset collecté et analyse}
+\label{chap:dataset}
+
+Le dataset constitue le socle expérimental du projet. Il a été collecté auprès de trois participants volontaires, avec une webcam et la chaîne de segmentation décrite au chapitre~\ref{chap:vision}. Ce chapitre décrit le protocole de collecte, la structure et l'équilibre des données, leurs caractéristiques morphologiques, leur intégrité et leur similarité interne, avant de discuter leurs limites.
+
+\section{Objectifs et protocole de collecte}
+
+L'objectif est de disposer de 750 silhouettes binaires $64 \times 64$ : 3 participants $\times$ 5 gestes $\times$ 50 images par geste. Chaque participant devait répartir ses images sur au moins deux sessions distinctes (\texttt{s01}, \texttt{s02}), afin d'éviter que toutes les images d'un geste proviennent d'un même enregistrement continu et de favoriser une certaine diversité de pose, de distance et d'inclinaison. Les consignes demandaient de varier légèrement la position dans la ROI, l'éloignement par rapport à la caméra et l'orientation du poignet entre les images, sans jamais utiliser d'images générées artificiellement.
+
+Les identifiants \texttt{participant\_01}, \texttt{participant\_02} et \texttt{participant\_03} sont anonymes. Les silhouettes ne contiennent que des pixels binaires : aucune couleur de peau, aucun visage et aucun élément d'arrière-plan ne sont conservés. Le protocole d'évaluation est fixé dès la conception : les participants 01 et 02 fournissent les 500 images d'entraînement et le participant 03 constitue l'ensemble de test réservé de 250 images. Ce dernier n'intervient ni dans l'entraînement, ni dans le réglage des paramètres, ni dans le choix du modèle final M4.
+
+\section{Outil de collecte et contrôles à l'enregistrement}
+
+La collecte est assurée par \file{collect_data.py}, qui ouvre la webcam, affiche la ROI annotée et le panneau des six étapes, et sélectionne le participant, le geste et la session (mode interactif ou options en ligne de commande \texttt{--participant}, \texttt{--gesture}, \texttt{--session}). Les touches disponibles sont \texttt{b} pour calibrer l'arrière-plan main retirée, \texttt{a} pour activer ou désactiver l'auto-capture (activée par défaut, une tentative toutes les $0{,}6$~s), \texttt{s} ou Espace pour enregistrer manuellement, \texttt{c} pour sauvegarder une capture du panneau d'étapes et \texttt{q} pour quitter.
+
+Avant toute écriture, la fonction \texttt{attempt\_save} applique les contrôles qualité de la section~\ref{sec:calibration} et du chapitre~\ref{chap:vision} : main détectée, silhouette binaire $64 \times 64$ non vide, aire du contour supérieure ou égale à $1\,000$ pixels, taux de remplissage entre $3\,\%$ et $90\,\%$, marge d'au moins 2 pixels entre le rectangle englobant et les bords de la ROI, et si une coupe de l'avant-bras a eu lieu, rapport de contact $\rho \in [0{,}5\,;\,2{,}2]$. Une image refusée ne crée aucun fichier ; le motif est affiché à l'écran. S'ajoute un contrôle anti-quasi-doublon : si l'IoU binaire entre la silhouette candidate et l'une des $20$ dernières silhouettes enregistrées pour ce geste est supérieur ou égal à $0{,}96$, l'enregistrement est refusé. L'historique est rechargé à la reprise d'une session à partir des derniers fichiers du dossier.
+
+Les fichiers sont nommés \texttt{sXX\_NNNN.png}, où \texttt{sXX} est la session et \texttt{NNNN} un numéro d'ordre propre à la session. Ce nommage rend chaque fichier unique et traçable. À la fin de la collecte, l'outil affiche un résumé par participant, par geste et par session. La commande de vérification \texttt{python collect\_data.py --check} contrôle l'ensemble du dataset sans ouvrir la webcam.
+
+\section{Structure et équilibre du dataset}
+
+Le dataset final contient 750 images. Le contrôle automatique final affiche 750 images trouvées sur 750 attendues, toutes valides, et conclut \texttt{CONFORME (0 erreur(s), 0 avertissement(s))}. Chaque participant possède 250 images, réparties en 50 images par geste, et deux sessions \texttt{s01} et \texttt{s02}. Le tableau~\ref{tab:dataset_sessions} détaille la répartition par participant, geste et session.
+
+\input{tables/dataset_sessions}
+
+La session \texttt{s01} contient 416 images et la session \texttt{s02} en contient 334. Par geste, les effectifs sont les suivants : \cls{fist} 82 en \texttt{s01} et 68 en \texttt{s02} ; \cls{one_finger} 81 et 69 ; \cls{two_fingers} 83 et 67 ; \cls{open_hand} 86 et 64 ; \cls{thumbs_up} 84 et 66. L'équilibre global entre les cinq classes est donc parfait (150 images par geste), mais la répartition entre sessions est inégale : le participant 01 est assez équilibré (131/119), le participant 02 est davantage concentré sur \texttt{s01} (143/107) et le participant 03 également (142/108). Cette asymétrie est prise en compte lors de l'analyse par session du modèle final (section~\ref{sec:session_analysis}).
+
+La figure~\ref{fig:dataset_examples} présente, pour chaque geste, une silhouette réelle tirée de chacune des six combinaisons participant--session. Les images sont des matrices \texttt{uint8} $64 \times 64$ à valeurs dans $\{0,255\}$, où le blanc représente la main normalisée. On observe la variabilité naturelle des silhouettes : poings plus ou moins compacts, index plus ou moins inclinés, doigts écartés ou serrés, pouces plus ou moins tendus.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.90\textwidth]{dataset_examples.png}
+\caption{Exemples réels du dataset : une silhouette par geste (lignes) et par combinaison participant--session (colonnes). Les images sont des extraits effectifs de \file{dataset/}, sans retouche.}
+\label{fig:dataset_examples}
+\end{figure}
+
+\section{Caractéristiques morphologiques}
+
+Pour caractériser objectivement les silhouettes, plusieurs statistiques ont été calculées sur les 750 images réelles : le taux de remplissage (proportion de pixels blancs dans l'image $64 \times 64$), le rectangle englobant du contour blanc et l'aire blanche moyenne. Le tableau~\ref{tab:dataset_morphology} et la figure~\ref{fig:dataset_fill} présentent ces résultats.
+
+\input{tables/dataset_morphology}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.88\textwidth]{fill_ratios.png}
+\caption{Distribution réelle du taux de remplissage des silhouettes pour chaque geste (750 images). Les boîtes indiquent médiane et quartiles, les losanges blancs la moyenne, les points gris les images individuelles ; les valeurs numériques sont les moyennes et écarts-types observés.}
+\label{fig:dataset_fill}
+\end{figure}
+
+Plusieurs enseignements se dégagent de ces statistiques :
+
+\begin{itemize}
+  \item \cls{fist} possède le taux de remplissage moyen le plus élevé ($57{,}72\,\%$) et la plus grande aire blanche moyenne ($2\,364$ pixels) : le poing fermé occupe une surface compacte importante, avec un rectangle englobant proche de la taille maximale ($55{,}9 \times 61{,}7$ pixels en moyenne).
+  \item \cls{one_finger} et \cls{two_fingers} ont les remplissages moyens les plus faibles ($34{,}58\,\%$ et $34{,}07\,\%$) et des aires moyennes proches ($1\,416$ et $1\,396$ pixels). Leurs distributions se recouvrent largement, ce qui annonce une difficulté de discrimination entre ces deux classes, en particulier entre un index levé et deux doigts levés.
+  \item \cls{open_hand} présente un remplissage intermédiaire ($38{,}25\,\%$) mais le rectangle englobant le plus large en hauteur ($63{,}3 \pm 3{,}0$ pixels) et des dimensions importantes : les doigts écartés occupent toute la hauteur de la silhouette tout en laissant de nombreux espaces noirs entre eux.
+  \item \cls{thumbs_up} présente un remplissage intermédiaire ($45{,}62\,\%$) et une variabilité élevée (minimum $31{,}13\,\%$, maximum $71{,}22\,\%$). Sa forme dépend fortement de l'orientation du pouce et de la fermeture des autres doigts, ce qui en fait la classe la plus hétérogène.
+\end{itemize}
+
+Toutes les valeurs observées restent dans les bornes de contrôle de la collecte ($3\,\%$ à $90\,\%$) : le minimum global est $25{,}17\,\%$ et le maximum $72{,}53\,\%$. Les taux de remplissage moyens par participant sont très proches ($42{,}28 \pm 10{,}65\,\%$ pour le participant 01, $42{,}44 \pm 10{,}50\,\%$ pour le participant 02, $41{,}42 \pm 10{,}45\,\%$ pour le participant 03), ce qui indique une difficulté comparable entre participants, sans qu'un participant se distingue par des silhouettes systématiquement trop petites ou trop grandes.
+
+\section{Intégrité et absence de doublons}
+
+Le contrôle automatique final ne signale aucune erreur et aucun avertissement. En particulier, les 750 images sont lisibles, au format $64 \times 64$, binaires et non vides ; chaque geste et chaque participant atteint 50 images ; deux sessions au moins sont présentes par participant. Le calcul des empreintes SHA-256 des contenus confirme que les 750 images sont distinctes : il n'existe aucun doublon exact, ni à l'intérieur d'un participant, ni entre participants. L'empreinte SHA-256 du dataset, calculée sur les chemins relatifs et les contenus dans l'ordre déterministe de parcours, vaut
+
+\begin{center}
+\small\ttfamily
+5997f79f0978d62eb8871631dcd8e636d7ddffbb37894851aa7c063d9599dbd7
+\end{center}
+
+\noindent Cette empreinte est enregistrée dans \file{results/features/feature_metadata.json} et dans les métadonnées des modèles ; elle garantit qu'aucune matrice de caractéristiques ou modèle n'a été construit sur une version différente du dataset.
+
+\section{Similarité entre test et entraînement}
+\label{sec:nn_iou}
+
+La séparation par participant empêche toute fuite directe : aucune image de \texttt{participant\_03} n'est présente dans l'ensemble d'entraînement. Il reste néanmoins utile de mesurer à quel point les silhouettes de test ressemblent à des silhouettes d'entraînement, car des poses quasi identiques entre participants pourraient expliquer une performance élevée sans réelle généralisation.
+
+Pour chaque image de test, l'IoU binaire maximal avec les 500 images d'entraînement a été calculé, globalement et restreint à la même classe. L'IoU entre deux masques binaires $A$ et $B$ est
+\begin{equation}
+  \mathrm{IoU}(A,B) = \frac{|A \cap B|}{|A \cup B|}.
+  \label{eq:iou}
+\end{equation}
+Les résultats sont présentés dans la figure~\ref{fig:nn_iou} et résumés ci-dessous :
+
+\begin{itemize}
+  \item sur les 250 images de test, l'IoU maximal avec l'ensemble d'entraînement (toutes classes confondues) a une moyenne de $0{,}8219$, une médiane de $0{,}8344$, un 95\ieme{} percentile de $0{,}8976$ et un maximum de $0{,}9255$ ;
+  \item $172$ images sur $250$ dépassent $0{,}80$, $10$ dépassent $0{,}90$ et aucune n'atteint $0{,}95$ ; aucune n'est donc un quasi-doublon au sens du seuil de collecte $0{,}96$ ;
+  \item restreint à la même classe, l'IoU maximal moyen est de $0{,}8122$ ; par geste, il vaut $0{,}8622$ pour \cls{fist}, $0{,}8299$ pour \cls{one_finger}, $0{,}8229$ pour \cls{two_fingers}, $0{,}7293$ pour \cls{open_hand} et $0{,}8167$ pour \cls{thumbs_up}.
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.98\textwidth]{nearest_neighbor_iou.png}
+\caption{Analyse réelle de similarité entre les 250 images de test et les 500 images d'entraînement : (a) distribution de l'IoU maximal, toutes classes confondues, avec les seuils $0{,}90$ et $0{,}95$ ; (b) moyenne et maximum de l'IoU avec le voisin d'entraînement le plus proche de même classe.}
+\label{fig:nn_iou}
+\end{figure}
+
+Ces valeurs montrent que les silhouettes normalisées de même geste se ressemblent naturellement, y compris entre participants différents, mais qu'aucun exemple de test n'est une copie ou un quasi-doublon d'un exemple d'entraînement. La similarité la plus élevée s'observe pour \cls{fist}, geste le plus compact, et la plus faible pour \cls{open_hand}, dont la forme varie davantage. Cette analyse ne remplace pas l'évaluation du classifieur : deux silhouettes peuvent avoir un IoU élevé et être de classes différentes, ou un IoU plus faible et rester correctement discriminées par le HOG.
+
+\section{Limites du dataset}
+
+Le dataset satisfait les exigences quantitatives de l'énoncé, mais sa taille reste modeste à l'échelle de la vision par ordinateur : trois participants, un seul environnement de collecte et deux sessions par participant. Plusieurs limites en découlent :
+
+\begin{itemize}
+  \item \textbf{Diversité morphologique limitée.} Trois participants ne représentent pas la variabilité des tailles de main, des morphologies, des carnations ou des orientations du bras. Le test sur un seul participant mesure une généralisation à une personne, pas à une population.
+  \item \textbf{Un seul contexte d'acquisition.} Les images ont été acquises avec la même webcam, le même type d'arrière-plan calibré et un éclairage de bureau. Les résultats ne garantissent pas la robustesse à d'autres fonds, éclairages ou caméras.
+  \item \textbf{Déséquilibre entre sessions.} La session \texttt{s01} fournit 416 images et la session \texttt{s02} 334, avec des disparités par participant et par geste. Les sessions ne sont pas des échantillons indépendants de même taille.
+  \item \textbf{Gestes statiques et contrôlés.} Les cinq gestes sont bien distincts dans leur définition, mais les poses collectées restent des poses tenues devant la caméra, sans mouvement rapide ni occlusion.
+  \item \textbf{Similarité inter-participants.} Les IoU maximaux moyens autour de $0{,}82$ indiquent que les formes normalisées se recouvrent partiellement ; une partie de la performance peut refléter cette régularité des silhouettes plutôt qu'une invariance sémantique profonde.
+\end{itemize}
+
+Ces limites ne remettent pas en cause la validité de l'évaluation sur le participant réservé : elles en circonscrivent la portée. Elles motivent les perspectives de collecte élargie et de validation croisée par participant présentées au chapitre~\ref{chap:tests}.
+
+\section{Synthèse}
+
+Le dataset final est équilibré et conforme : 750 silhouettes réelles, 3 participants, 5 gestes, 50 images par geste et par participant, deux sessions, aucune image dupliquée, aucun avertissement automatique. Les statistiques morphologiques sont cohérentes avec la nature des gestes et expliquent déjà certaines confusions futures, notamment entre \cls{one_finger} et \cls{two_fingers}. L'analyse de similarité confirme l'absence de quasi-doublons entre test et entraînement. La portée des résultats reste toutefois limitée par la taille du dataset et la variété réduite des participants et des conditions d'acquisition.

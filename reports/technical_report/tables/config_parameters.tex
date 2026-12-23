@@ -1,0 +1,51 @@
+% Paramètres principaux du projet (tableau long, réparti sur plusieurs pages si nécessaire)
+\par\small
+\begin{longtable}{@{}L{5.7cm}L{3.8cm}L{5.65cm}@{}}
+\caption{Paramètres principaux fixés dans \file{config.py} et réellement utilisés par la chaîne de traitement, l'entraînement et l'application.}
+\label{tab:config_params}\\
+\toprule
+Paramètre & Valeur & Rôle \\
+\midrule
+\endfirsthead
+\multicolumn{3}{@{}l}{\small\itshape Table \thetable{} (suite) : paramètres principaux de \file{config.py}}\\
+\toprule
+Paramètre & Valeur & Rôle \\
+\midrule
+\endhead
+\midrule
+\multicolumn{3}{r@{}}{\small\itshape Suite à la page suivante}\\
+\endfoot
+\bottomrule
+\endlastfoot
+\multicolumn{3}{@{}l}{\textit{Acquisition et région d'intérêt}}\\
+\texttt{CAMERA\_INDEX} & 0 & Indice de la webcam par défaut (surchargeable par \texttt{--camera}) \\
+\texttt{FRAME\_WIDTH}, \texttt{FRAME\_HEIGHT} & $640 \times 480$ & Résolution cible ; toute frame de taille différente est redimensionnée \\
+\texttt{ROI} & $(170, 90, 300, 300)$ & Région d'intérêt extraite par \texttt{frame[90:390, 170:470]} \\
+\midrule
+\multicolumn{3}{@{}l}{\textit{Segmentation et normalisation}}\\
+\texttt{GAUSSIAN\_KERNEL} & 5 & Flou gaussien $5 \times 5$ ($\sigma$ déduit par OpenCV) \\
+\texttt{THRESHOLD} & 30 & Seuil sur la différence absolue : 255 si $|I-B| > 30$ \\
+\texttt{MORPH\_KERNEL} & 3 & Noyau rectangulaire $3 \times 3$ : ouverture puis fermeture \\
+\texttt{MIN\_CONTOUR\_AREA} & 1\,000 px & Aire minimale du plus grand contour retenu \\
+\texttt{WRIST\_CUT\_FACTOR} & 1,4 & Position de la coupe de l'avant-bras, en rayons de paume \\
+\texttt{WRIST\_CONTACT\_MIN/MAX} & 0,5 / 2,2 & Encadrement du rapport largeur de contact / diamètre de paume \\
+\texttt{IMAGE\_SIZE} & 64 & Côté de la silhouette normalisée binaire \\
+\texttt{MIN/MAX\_SILHOUETTE\_FILL} & 0,03 / 0,90 & Bornes du taux de remplissage accepté à la collecte \\
+\texttt{CLIP\_MARGIN\_PX} & 2 & Marge minimale entre le contour et le bord de la ROI \\
+\texttt{NEAR\_DUPLICATE\_IOU} & 0,96 & Seuil d'IoU de quasi-doublon sur les 20 dernières images \\
+\texttt{AUTO\_CAPTURE\_INTERVAL\_S} & 0,6 & Intervalle minimal entre deux tentatives d'auto-capture \\
+\midrule
+\multicolumn{3}{@{}l}{\textit{Caractéristiques et modèles}}\\
+\texttt{PIXEL\_FEATURE\_DIM} & 4\,096 & Silhouette $64 \times 64$ aplatie puis divisée par 255 \\
+\texttt{HOG\_*} & 9 orientations, $8\times8$, $2\times2$, L2-Hys & Descripteur HOG de $7\times7\times4\times9 = 1\,764$ valeurs \\
+\texttt{KNN\_PARAMS} & $k=5$ & Classifieurs k-NN de M1 et M3 (distance euclidienne) \\
+\texttt{SVM\_PARAMS} & noyau RBF, $C=10$, $\gamma=\text{scale}$ & Classifieurs SVM de M2 et M4 \\
+\texttt{FINAL\_MODEL\_ID} & M4 & Modèle final fixé a priori (HOG + SVM RBF) \\
+\midrule
+\multicolumn{3}{@{}l}{\textit{Collecte, stabilisation et affichage}}\\
+\texttt{TARGET\_IMAGES\_PER\_GESTURE} & 50 & Cible par geste et par participant \\
+\texttt{MIN\_SESSIONS\_PER\_PARTICIPANT} & 2 & Nombre minimal de sessions distinctes (\texttt{s01}, \texttt{s02}) \\
+\texttt{STABILIZATION\_WINDOW}, \texttt{MIN\_VOTES} & 5, 3 & Fenêtre glissante et seuil de majorité pour confirmer un geste \\
+\texttt{FPS\_WINDOW} & 30 & Taille de la fenêtre temporelle du mesureur de FPS \\
+\end{longtable}
+\normalsize\par

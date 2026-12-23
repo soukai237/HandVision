@@ -1,0 +1,17 @@
+% Spécifications des quatre modèles
+\begin{table}[H]
+\centering
+\small
+\caption{Spécifications des quatre configurations comparées, fixées dans \file{config.py} avant toute évaluation. M4 est le modèle final retenu a priori.}
+\label{tab:model_specs}
+\begin{tabularx}{\textwidth}{@{}lYcc@{}}
+\toprule
+Modèle & Représentation et classifieur & Dimension & Final \\
+\midrule
+M1 & Pixels bruts normalisés ($/255$) + k-NN, $k=5$, distance euclidienne & 4\,096 & Non \\
+M2 & Pixels bruts normalisés ($/255$) + SVM à noyau RBF, $C=10$, $\gamma=\text{scale}$ & 4\,096 & Non \\
+M3 & HOG (9 orientations, cellules $8\times8$, blocs $2\times2$, L2-Hys) + k-NN, $k=5$ & 1\,764 & Non \\
+M4 & HOG (mêmes paramètres) + SVM à noyau RBF, $C=10$, $\gamma=\text{scale}$ & 1\,764 & \textbf{Oui} \\
+\bottomrule
+\end{tabularx}
+\end{table}

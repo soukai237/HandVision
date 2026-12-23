@@ -1,0 +1,38 @@
+% Annexe A — Inventaire des fichiers et artefacts
+\chapter{Inventaire des fichiers et artefacts}
+\label{app:inventaire}
+
+Le projet est organisé autour d'une configuration centrale et de modules aux responsabilités séparées, complétés par des données, des modèles, des résultats et des captures réelles. Le tableau~\ref{tab:artifacts_inventory} récapitule les artefacts effectivement présents et vérifiés lors de l'audit du 21 décembre 2026.
+
+\input{tables/artifacts_inventory}
+
+\section{Dataset et caractéristiques}
+
+Le dossier \file{dataset/} contient exactement 750 fichiers PNG répartis dans l'arborescence \file{dataset/participant_XX/<geste>/sXX_NNNN.png} : trois participants, cinq gestes, 50 images par geste et par participant, deux sessions par participant. Toutes les images sont des tableaux $64 \times 64$ de type \texttt{uint8} à valeurs dans $\{0,255\}$. Le dossier \file{results/features/} contient les deux matrices de caractéristiques alignées et leurs vecteurs associés :
+
+\begin{itemize}
+  \item \file{X_pixels.npy} : $750 \times 4\,096$ valeurs \texttt{float64} ;
+  \item \file{X_hog.npy} : $750 \times 1\,764$ valeurs \texttt{float64} ;
+  \item \file{y.npy}, \file{participants.npy}, \file{image_paths.npy} : vecteurs de longueur 750 ;
+  \item \file{feature_metadata.json} : classes, formes, types, dimensions, paramètres, empreinte SHA-256 et date de création.
+\end{itemize}
+
+\section{Modèles}
+
+Le dossier \file{models/} contient les quatre modèles entraînés et leurs métadonnées : \file{M1_pixels_knn.joblib} et \file{.json}, \file{M2_pixels_svm.joblib} et \file{.json}, \file{M3_hog_knn.joblib} et \file{.json}, \file{M4_hog_svm.joblib} et \file{.json}, ainsi que la copie du modèle final \file{final_model.joblib} et \file{final_model.json}. Les tailles des fichiers \texttt{.joblib} vont de 235\,532 octets (M2) à 593\,035 octets (M3) ; le fichier final est identique à M4 (498\,903 octets).
+
+\section{Résultats et captures}
+
+Le dossier \file{results/} regroupe les matrices, les métriques et les figures :
+
+\begin{itemize}
+  \item \file{results/metrics/} : métriques agrégées et par modèle, rapports de classification texte, listes d'images mal classées, tableau comparatif CSV et Markdown, synthèse d'évaluation ;
+  \item \file{results/confusion_matrices/} : une matrice CSV et une figure PNG par modèle ;
+  \item \file{results/figures/} : figures comparatives (métriques et temps d'inférence), planches d'erreurs par modèle et cinq visualisations HOG.
+\end{itemize}
+
+Le dossier \file{screenshots/} contient onze captures réelles : six captures du tableau de bord de l'application (\file{app_20261221_2040*.png}) et cinq captures du panneau des étapes (\file{pipeline_20261221_*.png}). Aucune capture n'a été fabriquée ni retouchée ; seules des copies conformes sont incluses dans le rapport.
+
+\section{Rapport technique}
+
+Le dossier \file{reports/technical_report/} contient les sources LaTeX du présent rapport (\file{main.tex}, \file{frontmatter/}, \file{chapters/}, \file{appendices/}, \file{tables/}, \file{references.bib}), les figures utilisées (\file{figures/}), l'outil de génération des figures à partir des données réelles (\file{tools/generate_figures.py}), le PDF compilé (\file{main.pdf}), le guide de recompilation (\file{README.md}) et le compte rendu d'audit (\file{AUDIT_PROJET.md}). Les figures du rapport sont soit des copies conformes de résultats ou de captures réels, soit des graphiques générés directement à partir du dataset, des matrices et des fichiers de métriques du projet.

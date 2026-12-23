@@ -1,0 +1,238 @@
+% ==========================================================================
+% Rapport technique — Reconnaissance de gestes de la main en temps réel
+% Mini-projet de Vision artificielle — Université Mohammed Premier / ENIAD Berkane
+%
+% Compilation : pdflatex -> bibtex -> pdflatex -> pdflatex
+% Voir README.md pour les commandes détaillées.
+% ==========================================================================
+
+\documentclass[12pt,a4paper,oneside]{report}
+
+% --- Bibliographie (chargée avant babel/french) ---------------------------
+\usepackage[numbers,sort&compress]{natbib}
+
+% --- Encodage, langues et polices -----------------------------------------
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[english,main=french]{babel}
+\usepackage{amsmath,amssymb}
+\usepackage{newtxtext,newtxmath}
+\usepackage[scaled=0.92]{helvet}
+\usepackage{microtype}
+
+% --- Mise en page ----------------------------------------------------------
+\usepackage[a4paper,left=2.6cm,right=2.4cm,top=2.5cm,bottom=2.5cm,headheight=15pt]{geometry}
+\usepackage{setspace}
+\setstretch{1.10}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.35em}
+\setlength{\emergencystretch}{2em}
+
+% --- Graphiques et couleurs ------------------------------------------------
+\usepackage{graphicx}
+\graphicspath{{figures/}{figures/dataset/}{figures/results/}{figures/application/}{figures/pipeline/}}
+\usepackage{xcolor}
+\definecolor{eniadblue}{RGB}{14,58,104}
+\definecolor{eniadteal}{RGB}{0,116,116}
+\definecolor{eniadorange}{RGB}{204,116,20}
+\definecolor{lightgray}{RGB}{245,246,248}
+\definecolor{muted}{RGB}{88,96,108}
+\definecolor{rulegray}{RGB}{200,206,214}
+
+% --- Tableaux --------------------------------------------------------------
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{makecell}
+\usepackage{longtable}
+\usepackage{threeparttable}
+\usepackage{adjustbox}
+\renewcommand{\arraystretch}{1.12}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+\newcolumntype{Y}{>{\raggedright\arraybackslash}X}
+\newcolumntype{Z}{>{\centering\arraybackslash}X}
+
+% --- Listes, légendes, flottants ------------------------------------------
+\usepackage{enumitem}
+\setlist[itemize]{leftmargin=1.4em,itemsep=0.12em,topsep=0.25em,parsep=0em}
+\setlist[enumerate]{leftmargin=1.6em,itemsep=0.12em,topsep=0.25em,parsep=0em}
+\usepackage{caption}
+\usepackage{subcaption}
+\usepackage{float}
+\usepackage{placeins}
+\captionsetup{font=small,labelfont={bf,sf,color=eniadblue},labelsep=period,justification=centering}
+\captionsetup[table]{position=top,skip=4pt}
+\captionsetup[figure]{position=bottom,skip=6pt}
+
+% --- Titres, en-têtes et pieds de page ------------------------------------
+\usepackage{titlesec}
+\usepackage{titletoc}
+\usepackage{fancyhdr}
+\usepackage{lastpage}
+\usepackage[nottoc]{tocbibind}
+
+\titleformat{\chapter}[display]
+  {\normalfont\sffamily\bfseries\color{eniadblue}}
+  {\filleft\MakeUppercase{\chaptertitlename}~\thechapter}
+  {8pt}
+  {\Huge\filleft}
+  [\vspace{6pt}{\color{eniadblue}\titlerule[1.2pt]}]
+\titlespacing*{\chapter}{0pt}{-12pt}{26pt}
+\titleformat{name=\chapter,numberless}[display]
+  {\normalfont\sffamily\bfseries\color{eniadblue}}
+  {}
+  {0pt}
+  {\Huge\filleft}
+  [\vspace{6pt}{\color{eniadblue}\titlerule[1.2pt]}]
+
+\titleformat{\section}
+  {\normalfont\sffamily\Large\bfseries\color{eniadblue}}
+  {\thesection}{0.7em}{}
+\titleformat{\subsection}
+  {\normalfont\sffamily\large\bfseries\color{eniadteal}}
+  {\thesubsection}{0.7em}{}
+\titleformat{\subsubsection}
+  {\normalfont\sffamily\normalsize\bfseries\color{eniadblue}}
+  {\thesubsubsection}{0.7em}{}
+
+\setcounter{secnumdepth}{3}
+\setcounter{tocdepth}{2}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\sffamily\color{muted}Mini-projet — Vision artificielle}
+\fancyhead[R]{\small\sffamily\color{muted}Reconnaissance de gestes en temps réel}
+\fancyfoot[C]{\small\sffamily\color{muted}\thepage\ / \pageref{LastPage}}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\headrule}{\color{rulegray}\hrule width\headwidth height\headrulewidth}
+\fancypagestyle{plain}{%
+  \fancyhf{}%
+  \fancyfoot[C]{\small\sffamily\color{muted}\thepage\ / \pageref{LastPage}}%
+  \renewcommand{\headrulewidth}{0pt}%
+}
+
+% --- Mathématiques, unités, texte -----------------------------------------
+\usepackage{siunitx}
+\sisetup{locale=FR,detect-all,per-mode=symbol}
+\sisetup{group-separator={\,},output-decimal-marker={,}}
+\usepackage{csquotes}
+\usepackage{url}
+
+% --- Algorithmes et code ---------------------------------------------------
+\usepackage[ruled,vlined,linesnumbered]{algorithm2e}
+\SetAlgoLined
+\DontPrintSemicolon
+\SetAlgorithmName{Algorithme}{Algorithme}{Liste des algorithmes}
+\SetKwInput{KwIn}{Entrée}
+\SetKwInput{KwOut}{Sortie}
+\SetKwInput{KwData}{Données}
+\SetKwInput{KwRes}{Résultat}
+\SetKwIF{If}{ElseIf}{Else}{si}{alors}{sinon si}{sinon}{fin si}
+\SetKwFor{For}{pour}{faire}{fin pour}
+\SetKwFor{ForEach}{pour chaque}{faire}{fin pour}
+\SetKwFor{While}{tant que}{faire}{fin tant que}
+\SetKw{Return}{retourner}
+
+\usepackage{tcolorbox}
+\tcbuselibrary{skins,breakable}
+\usepackage{listings}
+\lstset{
+  language=Python,
+  basicstyle=\ttfamily\footnotesize,
+  keywordstyle=\color{eniadblue}\bfseries,
+  commentstyle=\color{muted}\itshape,
+  stringstyle=\color{eniadteal},
+  numbers=left,
+  numberstyle=\tiny\color{muted},
+  numbersep=8pt,
+  frame=single,
+  rulecolor=\color{rulegray},
+  backgroundcolor=\color{lightgray},
+  breaklines=true,
+  showstringspaces=false,
+  tabsize=4,
+  captionpos=b,
+  extendedchars=true,
+  inputencoding=utf8,
+  columns=fullflexible,
+  keepspaces=true,
+  literate={é}{{\'e}}1 {è}{{\`e}}1 {ê}{{\^e}}1 {à}{{\`a}}1 {â}{{\^a}}1 {î}{{\^i}}1 {ô}{{\^o}}1 {û}{{\^u}}1 {ù}{{\`u}}1 {ç}{{\c c}}1 {É}{{\'E}}1 {È}{{\`E}}1 {À}{{\`A}}1 {œ}{{\oe}}1 {’}{{'}}1 {“}{{"}}1 {”}{{"}}1
+}
+
+% --- TikZ ------------------------------------------------------------------
+\usepackage{tikz}
+\usetikzlibrary{positioning,shapes.geometric,fit,backgrounds,calc,arrows,decorations.pathreplacing,chains}
+\tikzset{
+  box/.style={draw=eniadblue!75, fill=eniadblue!4, rounded corners=2pt, align=center, font=\small\sffamily, inner sep=5pt, minimum height=1.0cm},
+  accentbox/.style={draw=eniadorange!85!black, fill=eniadorange!10, rounded corners=2pt, align=center, font=\small\sffamily\bfseries, inner sep=5pt, minimum height=1.0cm},
+  tealbox/.style={draw=eniadteal!80!black, fill=eniadteal!7, rounded corners=2pt, align=center, font=\small\sffamily, inner sep=5pt, minimum height=1.0cm},
+  data/.style={draw=muted!65, fill=lightgray, rounded corners=1pt, align=center, font=\scriptsize\ttfamily, inner sep=4pt},
+  arrow/.style={-latex, draw=muted!80!black, line width=0.9pt},
+  dashedarrow/.style={-latex, draw=muted!80!black, line width=0.7pt, dashed}
+}
+
+% --- Liens et métadonnées --------------------------------------------------
+\usepackage[
+  colorlinks=true,
+  linkcolor=eniadblue,
+  citecolor=eniadblue,
+  urlcolor=eniadteal,
+  pdftitle={Reconnaissance de gestes de la main en temps reel - Rapport technique},
+  pdfauthor={Groupe de mini-projet (noms a completer)},
+  pdfsubject={Mini-projet de Vision artificielle - ENIAD Berkane},
+  pdfkeywords={vision artificielle, HOG, k-NN, SVM, segmentation, temps reel},
+  unicode=true,
+  bookmarksnumbered=true,
+  bookmarksopen=true,
+  breaklinks=true
+]{hyperref}
+\usepackage{bookmark}
+
+\addto\captionsfrench{%
+  \renewcommand{\listfigurename}{Liste des figures}%
+  \renewcommand{\listtablename}{Liste des tableaux}%
+  \renewcommand{\contentsname}{Table des matières}%
+}
+
+% --- Commandes personnalisées ---------------------------------------------
+\DeclareRobustCommand{\placeholder}[1]{\textcolor{eniadorange!85!black}{\textbf{[À COMPLÉTER : #1]}}}
+\DeclareRobustCommand{\file}[1]{{\small\nolinkurl{#1}}}
+\DeclareRobustCommand{\cls}[1]{{\small\nolinkurl{#1}}}
+\newcommand{\note}[1]{\par\smallskip\noindent\textit{\small\color{muted}#1}\par}
+
+% ==========================================================================
+\begin{document}
+
+\pagenumbering{roman}
+
+\input{frontmatter/cover}
+\input{frontmatter/abstracts}
+\tableofcontents
+\listoffigures
+\listoftables
+\input{frontmatter/abbreviations}
+
+\clearpage
+\pagenumbering{arabic}
+
+\input{chapters/01_introduction}
+\input{chapters/02_fondements}
+\input{chapters/03_conception}
+\input{chapters/04_chaine_vision}
+\input{chapters/05_dataset}
+\input{chapters/06_caracteristiques_modeles}
+\input{chapters/07_evaluation}
+\input{chapters/08_application_temps_reel}
+\input{chapters/09_tests_limites_perspectives}
+\input{chapters/10_conclusion}
+
+\clearpage
+\bibliographystyle{unsrtnat}
+\bibliography{references}
+
+\appendix
+\input{appendices/appendices}
+
+\end{document}

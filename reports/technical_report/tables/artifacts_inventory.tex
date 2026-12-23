@@ -1,0 +1,21 @@
+% Inventaire des artefacts du projet
+\begin{table}[H]
+\centering
+\small
+\caption{Inventaire des artefacts vérifiés du projet, indépendamment du dossier \file{reports/technical_report/}.}
+\label{tab:artifacts_inventory}
+\begin{tabularx}{\textwidth}{@{}L{2.9cm}L{4.2cm}Y@{}}
+\toprule
+Catégorie & Emplacement & Contenu vérifié \\
+\midrule
+Code source & Racine du projet & 8 modules Python : \file{config.py}, \file{preprocessing.py}, \file{ui.py}, \file{features.py}, \file{collect_data.py}, \file{train.py}, \file{evaluate.py}, \file{app.py} \\
+Tests unitaires & \file{tests/} & \file{conftest.py} et 7 fichiers \file{test_*.py} ; 130 tests réussis \\
+Dataset & \file{dataset/} & 3 participants $\times$ 5 gestes $\times$ 50 images = 750 silhouettes PNG $64 \times 64$ \texttt{uint8} binaires, 2 sessions par participant \\
+Caractéristiques & \file{results/features/} & 5 tableaux \texttt{.npy} (\texttt{X\_pixels}, \texttt{X\_hog}, \texttt{y}, \texttt{participants}, \texttt{image\_paths}) et \file{feature_metadata.json} \\
+Modèles & \file{models/} & 4 modèles M1--M4 en \file{.joblib} et \file{.json}, copie \file{final_model.joblib} et \file{final_model.json}, \file{README.md} \\
+Résultats d'évaluation & \file{results/metrics/}, \file{results/confusion_matrices/}, \file{results/figures/} & 30 fichiers produits par \file{evaluate.py} (métriques JSON, rapports texte, CSV, matrices de confusion PNG/CSV, figures comparatives, planches d'erreurs) et 5 visualisations HOG \\
+Captures réelles & \file{screenshots/} & 6 captures du tableau de bord (\file{app_*.png}) et 5 captures du panneau d'étapes (\file{pipeline_*.png}) \\
+Rapport technique & \file{reports/technical_report/} & Sources LaTeX (chapitres, tableaux, page de couverture, bibliographie), figures du rapport, outil de génération des figures, \file{main.pdf}, \file{README.md} et \file{AUDIT_PROJET.md} \\
+\bottomrule
+\end{tabularx}
+\end{table}

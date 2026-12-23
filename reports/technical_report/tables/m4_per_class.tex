@@ -1,0 +1,20 @@
+% Performances détaillées de M4 par classe
+\begin{table}[H]
+\centering
+\small
+\caption{Précision, rappel, F1-score et nombre d'erreurs du modèle final M4 par geste (50 images par classe).}
+\label{tab:m4_per_class}
+\begin{tabular}{@{}lcccrr@{}}
+\toprule
+Geste & Précision & Rappel & F1-score & Erreurs & Bien classées \\
+\midrule
+\texttt{fist}         & 0,6712 & 0,9800 & 0,7967 & 1  & 49/50 \\
+\texttt{one\_finger}  & 0,8889 & 0,8000 & 0,8421 & 10 & 40/50 \\
+\texttt{two\_fingers} & 0,9388 & 0,9200 & 0,9293 & 4  & 46/50 \\
+\texttt{open\_hand}   & 1,0000 & 1,0000 & 1,0000 & 0  & 50/50 \\
+\texttt{thumbs\_up}   & 0,8788 & 0,5800 & 0,6988 & 21 & 29/50 \\
+\midrule
+Macro / total & 0,8755 & 0,8560 & 0,8534 & 36 & 214/250 \\
+\bottomrule
+\end{tabular}
+\end{table}

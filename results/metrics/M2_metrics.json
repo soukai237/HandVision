@@ -1,0 +1,187 @@
+{
+  "model_id": "M2",
+  "name": "Pixels bruts + SVM (RBF)",
+  "feature_type": "pixels",
+  "feature_dim": 4096,
+  "classifier_type": "svm",
+  "classifier_params": {
+    "kernel": "rbf",
+    "C": 10.0,
+    "gamma": "scale"
+  },
+  "accuracy": 0.848,
+  "macro_precision": 0.8652751682163448,
+  "macro_recall": 0.8480000000000001,
+  "macro_f1": 0.8479891944813132,
+  "mean_inference_time_ms": 2.015538799809292,
+  "total_inference_time_s": 0.503884699952323,
+  "test_samples": 250,
+  "confusion_matrix": [
+    [
+      49,
+      0,
+      0,
+      0,
+      1
+    ],
+    [
+      4,
+      42,
+      2,
+      0,
+      2
+    ],
+    [
+      0,
+      10,
+      40,
+      0,
+      0
+    ],
+    [
+      0,
+      1,
+      2,
+      47,
+      0
+    ],
+    [
+      15,
+      1,
+      0,
+      0,
+      34
+    ]
+  ],
+  "classification_report": {
+    "fist": {
+      "precision": 0.7205882352941176,
+      "recall": 0.98,
+      "f1-score": 0.8305084745762712,
+      "support": 50.0
+    },
+    "one_finger": {
+      "precision": 0.7777777777777778,
+      "recall": 0.84,
+      "f1-score": 0.8076923076923077,
+      "support": 50.0
+    },
+    "two_fingers": {
+      "precision": 0.9090909090909091,
+      "recall": 0.8,
+      "f1-score": 0.851063829787234,
+      "support": 50.0
+    },
+    "open_hand": {
+      "precision": 1.0,
+      "recall": 0.94,
+      "f1-score": 0.9690721649484536,
+      "support": 50.0
+    },
+    "thumbs_up": {
+      "precision": 0.918918918918919,
+      "recall": 0.68,
+      "f1-score": 0.7816091954022989,
+      "support": 50.0
+    },
+    "accuracy": 0.848,
+    "macro avg": {
+      "precision": 0.8652751682163448,
+      "recall": 0.8480000000000001,
+      "f1-score": 0.8479891944813132,
+      "support": 250.0
+    },
+    "weighted avg": {
+      "precision": 0.8652751682163445,
+      "recall": 0.848,
+      "f1-score": 0.847989194481313,
+      "support": 250.0
+    }
+  },
+  "classification_report_text": "              precision    recall  f1-score   support\n\n        fist     0.7206    0.9800    0.8305        50\n  one_finger     0.7778    0.8400    0.8077        50\n two_fingers     0.9091    0.8000    0.8511        50\n   open_hand     1.0000    0.9400    0.9691        50\n   thumbs_up     0.9189    0.6800    0.7816        50\n\n    accuracy                         0.8480       250\n   macro avg     0.8653    0.8480    0.8480       250\nweighted avg     0.8653    0.8480    0.8480       250\n",
+  "per_class_metrics": [
+    {
+      "class": "fist",
+      "precision": 0.7205882352941176,
+      "recall": 0.98,
+      "f1_score": 0.8305084745762712,
+      "support": 50
+    },
+    {
+      "class": "one_finger",
+      "precision": 0.7777777777777778,
+      "recall": 0.84,
+      "f1_score": 0.8076923076923077,
+      "support": 50
+    },
+    {
+      "class": "two_fingers",
+      "precision": 0.9090909090909091,
+      "recall": 0.8,
+      "f1_score": 0.851063829787234,
+      "support": 50
+    },
+    {
+      "class": "open_hand",
+      "precision": 1.0,
+      "recall": 0.94,
+      "f1_score": 0.9690721649484536,
+      "support": 50
+    },
+    {
+      "class": "thumbs_up",
+      "precision": 0.918918918918919,
+      "recall": 0.68,
+      "f1_score": 0.7816091954022989,
+      "support": 50
+    }
+  ],
+  "misclassified_count": 38,
+  "top_confusions": [
+    {
+      "true": "thumbs_up",
+      "predicted": "fist",
+      "count": 15
+    },
+    {
+      "true": "two_fingers",
+      "predicted": "one_finger",
+      "count": 10
+    },
+    {
+      "true": "one_finger",
+      "predicted": "fist",
+      "count": 4
+    },
+    {
+      "true": "one_finger",
+      "predicted": "thumbs_up",
+      "count": 2
+    },
+    {
+      "true": "one_finger",
+      "predicted": "two_fingers",
+      "count": 2
+    },
+    {
+      "true": "open_hand",
+      "predicted": "two_fingers",
+      "count": 2
+    },
+    {
+      "true": "fist",
+      "predicted": "thumbs_up",
+      "count": 1
+    },
+    {
+      "true": "open_hand",
+      "predicted": "one_finger",
+      "count": 1
+    },
+    {
+      "true": "thumbs_up",
+      "predicted": "one_finger",
+      "count": 1
+    }
+  ]
+}

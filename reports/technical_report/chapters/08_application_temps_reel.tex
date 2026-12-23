@@ -1,0 +1,129 @@
+% Chapitre 8 — Application temps réel
+\chapter{Application temps réel}
+\label{chap:application}
+
+Le modèle final M4 est intégré dans une application interactive, \file{app.py}, qui acquiert le flux d'une webcam, applique la chaîne de vision du chapitre~\ref{chap:vision}, prédit le geste avec le modèle HOG + SVM RBF, stabilise la prédiction, déclenche les commandes et affiche un tableau de bord complet. Ce chapitre décrit le fonctionnement réel de l'application et l'illustre par les six captures d'écran effectivement enregistrées lors de son exécution.
+
+\section{Intégration du modèle et boucle principale}
+\label{sec:boucle_app}
+
+Au démarrage, \texttt{run\_application} charge le modèle final et ses métadonnées avec \texttt{load\_model\_with\_metadata} : par défaut \file{models/final_model.joblib} et \file{models/final_model.json}, c'est-à-dire la copie certifiée de M4. Toute incohérence de métadonnées ou de dimension interrompt le lancement avec un message explicite. L'application instancie ensuite un \texttt{RealtimeRecognizer} qui regroupe le modèle, les métadonnées, un \texttt{GestureStabilizer} et un \texttt{GestureCommander}, puis ouvre la caméra par \texttt{open\_camera}.
+
+Chaque itération de la boucle principale exécute les opérations suivantes :
+
+\begin{enumerate}
+  \item lecture d'une frame par \texttt{read\_camera\_frame} (redimensionnée en $640 \times 480$ si nécessaire) ;
+  \item horodatage par \texttt{time.perf\_counter} et mise à jour du mesureur de FPS ;
+  \item extraction de la ROI $300 \times 300$ par \texttt{extract\_roi} ;
+  \item si aucun arrière-plan n'est calibré : affichage de la ROI en attente de calibration, sans segmentation ni classification ;
+  \item sinon : segmentation par \texttt{process\_roi}, annotation de la frame par \texttt{draw\_result\_on\_frame}, puis appel à \texttt{recognizer.process(silhouette)} si une main est détectée, ou à \texttt{recognizer.process(None)} sinon ;
+  \item construction des panneaux de statut et des commandes, rendu du panneau des étapes, assemblage du tableau de bord par \texttt{compose\_dashboard} et affichage par \texttt{cv2.imshow} ;
+  \item traitement des touches : \texttt{b} pour calibrer l'arrière-plan, \texttt{s} pour enregistrer une capture du tableau de bord, \texttt{q} ou Échap pour quitter.
+\end{enumerate}
+
+La touche \texttt{b} appelle \texttt{calibrate\_background(roi, blur\_kernel=5)} sur la ROI courante (la main doit être retirée), puis \texttt{recognizer.reset()} : l'historique de stabilisation est vidé et les commandes sont réarmées. Un message de confirmation reste affiché 2,5~s. La touche \texttt{s} enregistre le tableau de bord complet dans \file{screenshots/} sous un nom unique horodaté \texttt{app\_AAAAMMJJ\_HHMMSS\_mmm.png} ; les captures utilisées dans ce rapport portent les noms générés le 21 décembre 2026. La touche \texttt{q} ou Échap termine la boucle et libère la caméra. L'application accepte aussi les options \texttt{--camera}, \texttt{--model} et \texttt{--metadata} ; \texttt{--metadata} sans \texttt{--model} est refusé avec le code de sortie 2.
+
+\section{Stabilisation temporelle des prédictions}
+\label{sec:stabilisation}
+
+Les prédictions image par image d'un classifieur sur silhouettes segmentées peuvent fluctuer sous l'effet du bruit de segmentation ou d'une pose transitoire. La classe \texttt{GestureStabilizer} lisse ces prédictions avec une fenêtre glissante de $W=5$ valeurs implémentée par \texttt{deque(maxlen=5)} et un comptage \texttt{collections.Counter}. À chaque nouvelle prédiction brute, elle est ajoutée à l'historique ; la fenêtre est d'abord incomplète tant que moins de cinq prédictions ont été reçues, et la méthode \texttt{update} retourne alors \texttt{None}. Une fois la fenêtre pleine, soit $h_t = (p_{t-4}, \dots, p_t)$ les cinq dernières prédictions et $v_W(g)$ le nombre de leurs occurrences de la classe $g$, le geste confirmé est
+
+\begin{equation}
+  g^* =
+  \begin{cases}
+    \displaystyle\arg\max_{g \in \mathcal{C}} v_W(g) & \text{si } \max_{g} v_W(g) \ge 3,\\
+    \texttt{None} & \text{sinon}.
+  \end{cases}
+  \label{eq:stabilizer}
+\end{equation}
+
+Avec cinq votes et un seuil de trois, toute classe satisfaisant la condition est nécessairement majoritaire de façon unique : deux classes ne peuvent pas totaliser chacune au moins trois voix sur cinq. Il n'y a donc pas d'ambiguïté d'égalité. Concrètement, une séquence telle que $(\text{fist}, \text{fist}, \text{thumbs\_up}, \text{fist}, \text{fist})$ confirme \cls{fist} avec quatre voix, tandis que $(\text{fist}, \text{fist}, \text{one\_finger}, \text{one\_finger}, \text{thumbs\_up})$ ne confirme aucun geste (deux voix au maximum). Une confirmation ne peut survenir qu'à partir de la cinquième prédiction consécutive avec main détectée. L'interface affiche alors l'avancement de la fenêtre (« Stabilisation en cours (n/5) ») ou l'absence de majorité suffisante, ce qui rend le comportement visible à l'utilisateur.
+
+La méthode \texttt{reset} vide l'historique. Elle est appelée par \texttt{recognizer.process(None)} lorsqu'aucune main n'est détectée, ainsi que lors d'une recalibration : un nouveau geste doit donc à nouveau réunir cinq prédictions et trois votes concordants avant d'être confirmé.
+
+\section{Déclenchement unique des commandes}
+\label{sec:commandes}
+
+La classe \texttt{GestureCommander} transforme les gestes confirmés en événements de commande \texttt{CommandEvent} horodatés, selon la correspondance de \file{config.py} rappelée au tableau~\ref{tab:gestures_commands}. Son fonctionnement effectif est le suivant :
+
+\begin{itemize}
+  \item \texttt{on\_confirmed\_gesture(None)} ne fait rien : une fenêtre de stabilisation incomplète ou sans majorité ne déclenche aucune commande ;
+  \item si le geste confirmé est égal au geste actuellement verrouillé (\texttt{active\_gesture}), aucun nouvel événement n'est produit : maintenir un geste confirmé ne répète pas la commande à chaque frame ;
+  \item si le geste confirmé diffère du geste verrouillé, sa propre commande est déclenchée une fois, le nouveau geste devient le geste actif et l'événement est ajouté à l'historique ;
+  \item \texttt{on\_hand\_lost}, appelé lorsque la main disparaît, ou \texttt{rearm}, appelé par \texttt{reset}, réarmente la commande en remettant le geste actif à \texttt{None} ; le même geste pourra alors être déclenché à nouveau après réapparition et confirmation ;
+  \item l'historique des commandes est un \texttt{deque(maxlen=3)} et le compteur \texttt{total\_triggers} compte tous les déclenchements depuis le lancement.
+\end{itemize}
+
+Ainsi, présenter un geste, le maintenir, puis en présenter un autre déclenche successivement les commandes correspondantes une seule fois chacune ; retirer la main et la représenter permet de redéclencher la même commande. L'horodatage affiché est l'heure locale au format \texttt{HH:MM:SS} au moment du déclenchement. Les commandes sont des libellés affichés, historisés et comptés dans l'interface : elles ne pilotent pas de lecteur multimédia externe.
+
+\section{Absence de main et calibration}
+
+L'absence de main est traitée en amont du classifieur. La fonction \texttt{process\_roi} retourne \texttt{hand\_detected = False} et \texttt{silhouette = None} lorsqu'aucun contour ne dépasse l'aire minimale. L'application appelle alors \texttt{recognizer.process(None)} : le stabilisateur est vidé, le gestionnaire de commandes est réarmé, aucun appel à \texttt{predict\_gesture} n'est effectué et aucun événement n'est produit. Le panneau de statut affiche « Aucune main » et précise « Classificateur non appelé — historique réinitialisé, commande réarmée. » ; la dernière commande déclenchée reste visible dans le panneau des commandes, avec la mention « Commande prête (aucune commande active) ».
+
+Avant calibration, le comportement est encore plus strict : \texttt{background} vaut \texttt{None}, aucune segmentation n'est lancée, la ROI est dessinée en orange, le panneau des étapes affiche « En attente de calibration » et le statut indique « Calibration requise : main hors ROI puis touche b ». Ce choix évite de comparer la ROI à un fond inexistant et de produire des commandes aléatoires au lancement. Il impose en revanche à l'utilisateur de calibrer avec la main hors de la ROI et de recalibrer si l'éclairage ou le fond change.
+
+\section{Interface et tableau de bord}
+
+Le tableau de bord est assemblé par \texttt{compose\_dashboard}, qui vérifie strictement les dimensions et le type de chaque composant avant concaténation. Le tableau~\ref{tab:dashboard_layout} en résume l'organisation ; la figure~\ref{fig:app_captures_1} en montre le rendu réel.
+
+\input{tables/dashboard_layout}
+
+\paragraph{Image annotée.} La frame webcam $640 \times 480$ affiche la ROI par un rectangle vert, le contour retenu par un tracé jaune et le rectangle englobant par un cadre bleu, selon le résultat de segmentation. La figure montre que le contour jaune épouse la main tandis que le rectangle bleu marque la zone recadrée avant normalisation.
+
+\paragraph{Panneau des étapes.} De taille $660 \times 440$, il est constitué de six tuiles de $220 \times 220$ disposées en trois colonnes et deux lignes : « ROI originale », « Difference », « Masque avant morpho », « Masque apres morpho », « Contour retenu » et « Silhouette 64x64 ». En l'absence de résultat (avant calibration), un texte de remplacement est affiché ; en l'absence de main, la dernière tuile indique « Aucune main ». Les libellés affichés sont translittérés en caractères ASCII par \file{ui.py}, car les polices vectorielles d'OpenCV ne prennent pas en charge les accents ; les noms canoniques des gestes et des commandes restent ceux, accentués le cas échéant, de \file{config.py} et des tableaux de ce rapport.
+
+\paragraph{Panneau de statut.} De taille $640 \times 180$, il affiche l'état courant sous l'en-tête « ETAT DU SYSTEME » : calibration requise, absence de main, geste confirmé et commande associée, stabilisation en cours ($n/5$), majorité insuffisante ou notification temporaire. Il affiche aussi la dernière prédiction brute, la ligne « FPS : … | Calibration : OK/requise » et l'aide des touches \texttt{b}, \texttt{s}, \texttt{q}.
+
+\paragraph{Panneau des commandes.} De taille $660 \times 220$, il affiche la dernière commande déclenchée et le geste correspondant, le total des déclenchements, l'état verrouillé ou prêt, l'historique des trois derniers événements avec leur horodatage et la correspondance complète entre les cinq gestes et les commandes.
+
+\paragraph{Mesure de FPS.} \texttt{FpsMeter} conserve les 30 derniers horodatages de lecture de frame dans un \texttt{deque(maxlen=30)} et calcule, dès qu'au moins deux instants sont présents, le débit moyen $(n-1)/(t_{\text{dernier}} - t_{\text{premier}})$. Les horodatages doivent être strictement croissants. Cette mesure reflète le rythme de la boucle complète — lecture caméra, segmentation, classification, rendu et affichage — et non le seul temps d'inférence du classifieur.
+
+\section{Captures réelles de l'application}
+\label{sec:captures}
+
+Six captures d'écran réelles du tableau de bord ont été enregistrées avec la touche \texttt{s} le 21 décembre 2026, entre 20:40:31 et 20:40:49. Elles sont reproduites sans modification dans les figures~\ref{fig:app_captures_1}, \ref{fig:app_captures_2} et \ref{fig:app_captures_3}. Chaque capture montre la frame annotée, les six tuiles de la chaîne de vision, l'état du système avec le FPS affiché et le panneau des commandes avec le total et l'historique des déclenchements.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.88\textwidth]{app_20261221_204031_159.png}\\[2pt]
+{\small (a) Capture \file{app_20261221_204031_159.png}}
+\\[7pt]
+\includegraphics[width=0.88\textwidth]{app_20261221_204036_723.png}\\[2pt]
+{\small (b) Capture \file{app_20261221_204036_723.png}}
+\caption{Captures réelles du tableau de bord : (a) geste \cls{thumbs_up} confirmé, commande « Valider », total 47 déclenchements, 29,7~FPS ; l'historique montre le déclenchement antérieur de « Pause » (\cls{fist}) et de « Sélectionner » (\cls{one_finger}). (b) geste \cls{one_finger} confirmé, commande « Sélectionner », total 52, 29,9~FPS. Les accents sont translittérés à l'affichage par \file{ui.py} (« Selectionner »).}
+\label{fig:app_captures_1}
+\end{figure}
+
+La figure~\ref{fig:app_captures_1}(a) montre le geste \cls{thumbs_up} confirmé et la commande « Valider » déclenchée, avec un total de 47 déclenchements et un FPS de 29,7. L'historique visible sur cette capture atteste aussi le déclenchement réel de « Pause » (\cls{fist}) et de « Sélectionner » (\cls{one_finger}) peu auparavant. La figure~\ref{fig:app_captures_1}(b) montre \cls{one_finger} confirmé et la commande « Sélectionner » déclenchée, avec un total de 52 et 29,9~FPS ; la silhouette normalisée conserve l'index tendu et le poignet.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.88\textwidth]{app_20261221_204039_637.png}\\[2pt]
+{\small (a) Capture \file{app_20261221_204039_637.png}}
+\\[7pt]
+\includegraphics[width=0.88\textwidth]{app_20261221_204042_612.png}\\[2pt]
+{\small (b) Capture \file{app_20261221_204042_612.png}}
+\caption{Captures réelles du tableau de bord : (a) geste \cls{two_fingers} confirmé, commande « Suivant », total 53, 29,7~FPS ; (b) geste \cls{open_hand} confirmé, commande « Lecture », total 54, 29,1~FPS.}
+\label{fig:app_captures_2}
+\end{figure}
+
+La figure~\ref{fig:app_captures_2}(a) montre le geste \cls{two_fingers} confirmé et la commande « Suivant » (total 53, 29,7~FPS). Le panneau des étapes montre clairement les deux doigts levés, la silhouette normalisée et la conservation de l'écart entre les doigts. La figure~\ref{fig:app_captures_2}(b) montre le geste \cls{open_hand} confirmé et la commande « Lecture » (total 54, 29,1~FPS), avec une main ouverte dont les cinq doigts sont visibles dans la silhouette.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.88\textwidth]{app_20261221_204046_937.png}\\[2pt]
+{\small (a) Capture \file{app_20261221_204046_937.png}}
+\\[7pt]
+\includegraphics[width=0.88\textwidth]{app_20261221_204049_545.png}\\[2pt]
+{\small (b) Capture \file{app_20261221_204049_545.png}}
+\caption{Captures réelles du tableau de bord : (a) nouveau geste \cls{thumbs_up} confirmé, commande « Valider », total 56, 30,3~FPS ; (b) absence de main, le statut affiche « Aucune main » et « Classificateur non appelé — historique réinitialisé, commande réarmée », le total reste 57, la dernière commande « Pause » (\cls{fist}) reste visible et la commande est indiquée prête ; 29,8~FPS.}
+\label{fig:app_captures_3}
+\end{figure}
+
+La figure~\ref{fig:app_captures_3}(a) montre un second déclenchement réel de \cls{thumbs_up} $\rightarrow$ « Valider » (total 56, 30,3~FPS), ce qui confirme que la commande se redéclenche bien après un retrait de la main. La figure~\ref{fig:app_captures_3}(b) montre l'état sans main : la ROI ne contient plus de main, les masques sont vides, la tuile de silhouette affiche « Aucune main », le statut confirme que le classificateur n'a pas été appelé et que l'historique a été réinitialisé, et le panneau des commandes indique « Commande prête (aucune commande active) » tout en conservant la dernière commande déclenchée (« Pause », \cls{fist}) et le total de 57. Le FPS affiché est de 29,8.
+
+Au total, les six captures réelles attestent l'exécution des cinq commandes : « Pause » apparaît dans l'historique des commandes déclenchées, tandis que « Sélectionner », « Suivant », « Lecture » et « Valider » apparaissent comme dernières commandes déclenchées sur les captures correspondantes. Le FPS affiché varie de 29,1 à 30,3, proche du débit nominal de 30~images/s de la webcam : sur cette machine, l'application temps réel avec segmentation, HOG, SVM, stabilisation et tableau de bord suit le flux caméra sans accumulation visible de retard. Les compteurs de déclenchements (47 à 57 sur une même session d'essai) montrent que les commandes sont effectivement déclenchées de façon répétée au fil des gestes successifs, et non une seule fois au lancement.
+
+\section{Synthèse}
+
+L'application temps réel réalise la chaîne complète sur chaque frame : acquisition, ROI, segmentation, normalisation, HOG, prédiction SVM M4, stabilisation majoritaire 5/3, déclenchement unique des commandes et tableau de bord à quatre panneaux. Les règles de gestion de l'absence de main et de calibration sont explicites et vérifiées par les tests. Les captures réelles démontrent le fonctionnement des cinq commandes et un rythme d'environ 29 à 30~FPS. Les limites de cette application — dépendance à la calibration, absence de suivi temporel riche, commandes simulées, portée limitée du modèle — sont discutées avec les limites générales du projet au chapitre~\ref{chap:tests}.

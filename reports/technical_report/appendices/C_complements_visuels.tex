@@ -1,0 +1,49 @@
+% Annexe C — Compléments visuels
+\chapter{Compléments visuels}
+\label{app:complements}
+
+Cette annexe regroupe des captures réelles du panneau des étapes qui n'ont pas été incluses dans le chapitre~\ref{chap:vision}, ainsi que les matrices de confusion des modèles M1 à M3. Toutes les images sont des copies conformes des fichiers produits par le projet.
+
+\section{Panneau des étapes pour trois autres gestes}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.78\textwidth]{pipeline_20261221_114328_409.png}
+\caption{Capture réelle du panneau des étapes pour le geste \cls{two_fingers} (\file{pipeline_20261221_114328_409.png}) : ROI originale, différence avec l'arrière-plan, masque avant morphologie, masque après morphologie, contour retenu et silhouette $64 \times 64$.}
+\label{fig:appendix_pipeline_two}
+\end{figure}
+
+Sur la figure~\ref{fig:appendix_pipeline_two}, les deux doigts levés sont séparés dès le masque avant morphologie ; l'ouverture et la fermeture nettoient les bords sans fusionner les doigts, et la silhouette $64 \times 64$ conserve l'écart entre l'index et le majeur.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.78\textwidth]{pipeline_20261221_114344_680.png}
+\caption{Capture réelle du panneau des étapes pour le geste \cls{one_finger} (\file{pipeline_20261221_114344_680.png}).}
+\label{fig:appendix_pipeline_one}
+\end{figure}
+
+La figure~\ref{fig:appendix_pipeline_one} montre le geste \cls{one_finger} : l'index tendu est bien individualisé dans la silhouette finale, tandis que les autres doigts repliés forment un contour compact.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.78\textwidth]{pipeline_20261221_114856_803.png}
+\caption{Capture réelle du panneau des étapes pour le geste \cls{open_hand} (\file{pipeline_20261221_114856_803.png}).}
+\label{fig:appendix_pipeline_open}
+\end{figure}
+
+Sur la figure~\ref{fig:appendix_pipeline_open}, la main ouverte présente cinq doigts écartés ; la morphologie $3 \times 3$ préserve les espaces entre les doigts et la silhouette normalisée garde une forme large adaptée à la reconnaissance de \cls{open_hand}.
+
+\section{Matrices de confusion des modèles M1 à M3}
+
+Les matrices de confusion du modèle final M4 sont présentées au chapitre~\ref{chap:evaluation} (tableau~\ref{tab:confusion_matrices} et figure~\ref{fig:confusion_M4}). La figure~\ref{fig:appendix_confusions} reproduit les figures réelles des trois autres modèles.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.45\textwidth]{confusion_matrix_M1.png}\hfill
+\includegraphics[width=0.45\textwidth]{confusion_matrix_M2.png}\\[4pt]
+{\small (a) M1 — pixels + k-NN}\hfill{\small (b) M2 — pixels + SVM RBF}\\[8pt]
+\includegraphics[width=0.45\textwidth]{confusion_matrix_M3.png}\\[4pt]
+{\small (c) M3 — HOG + k-NN}
+\caption{Matrices de confusion réelles des modèles M1, M2 et M3 sur les 250 images de test ; elles sont produites par \file{evaluate.py} et incluses sans modification.}
+\label{fig:appendix_confusions}
+\end{figure}

@@ -1,0 +1,18 @@
+% Performances globales des quatre modèles
+\begin{table}[H]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\caption{Performances globales des quatre modèles sur les 250 images du participant de test réservé (\texttt{participant\_03}, 50 images par geste). Les scores macro sont les moyennes non pondérées des cinq classes ; le temps moyen couvre l'extraction des caractéristiques et la prédiction, images préchargées.}
+\label{tab:global_metrics}
+\begin{tabularx}{\textwidth}{@{}lY C{1.7cm}C{1.75cm}C{1.6cm}C{1.45cm}C{1.7cm}C{1.35cm}@{}}
+\toprule
+Modèle & Configuration & Exactitude & Précision macro & Rappel macro & F1 macro & Temps (ms/img) & Erreurs \\
+\midrule
+M1 & Pixels + k-NN        & 0,6920 & 0,7576 & 0,6920 & 0,6793 & 4,42 & 77 \\
+M2 & Pixels + SVM RBF     & 0,8480 & 0,8653 & 0,8480 & 0,8480 & 2,02 & 38 \\
+M3 & HOG + k-NN           & 0,7920 & 0,8365 & 0,7920 & 0,7720 & 5,72 & 52 \\
+M4 & HOG + SVM RBF (final)& \textbf{0,8560} & \textbf{0,8755} & \textbf{0,8560} & \textbf{0,8534} & 3,31 & \textbf{36} \\
+\bottomrule
+\end{tabularx}
+\end{table}

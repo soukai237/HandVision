@@ -1,0 +1,17 @@
+% Intervalle de confiance et tests de McNemar
+\begin{table}[H]
+\centering
+\small
+\caption{Intervalles de confiance de Wilson à 95\,\% de l'exactitude et tests exacts de McNemar comparant M4 aux trois autres modèles, recalculés à partir des prédictions réelles sur les 250 images de test. Dans la colonne des discordances, le premier nombre compte les images où M4 est seule correcte et le second celles où le modèle comparé est seul correct.}
+\label{tab:significance}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Modèle & Exactitude & IC 95\,\% de Wilson & \makecell{Discordances vs M4\\(M4 seule / autre seule)} & $p$ exact (McNemar) \\
+\midrule
+M1 & 0,6920 & [0,6322 ; 0,7460] & 49 / 8  & $< 0,0001$ \\
+M2 & 0,8480 & [0,7983 ; 0,8872] & 11 / 9  & 0,8238 \\
+M3 & 0,7920 & [0,7375 ; 0,8377] & 21 / 5  & 0,0025 \\
+M4 & 0,8560 & [0,8071 ; 0,8941] & ---     & --- \\
+\bottomrule
+\end{tabular}
+\end{table}

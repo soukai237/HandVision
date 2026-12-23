@@ -1,0 +1,15 @@
+% Organisation du tableau de bord
+\begin{table}[H]
+\centering
+\small
+\caption{Organisation du tableau de bord $1300 \times 660$ assemblé par \texttt{compose\_dashboard} dans \file{app.py}.}
+\label{tab:dashboard_layout}
+\begin{tabularx}{\textwidth}{@{}L{2.5cm}L{2.5cm}L{4.5cm}Y@{}}
+\toprule
+Zone & Dimensions (px) & Contenu & Rôle \\
+\midrule
+Colonne gauche & $640 \times 660$ & Image annotée $640 \times 480$ + panneau de statut $640 \times 180$ & Flux webcam avec ROI et contour, état du système, FPS et aide clavier \\
+Colonne droite & $660 \times 660$ & Panneau des étapes $660 \times 440$ + panneau des commandes $660 \times 220$ & Six tuiles de la chaîne de vision, dernière commande, total et historique des déclenchements \\
+\bottomrule
+\end{tabularx}
+\end{table}

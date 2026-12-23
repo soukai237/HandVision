@@ -1,0 +1,118 @@
+[project]
+name = "hand-gesture-recognition"
+version = "1.0.0"
+description = "Reconnaissance de gestes de la main en temps réel par vision classique et Machine Learning (pixels, HOG, k-NN, SVM)."
+authors = [{ name = "Projet ENIAD Berkane" }]
+readme = "README.md"
+requires-python = ">=3.11,<3.12"
+dependencies = [
+    "opencv-python==5.1.0.95",
+    "numpy==2.4.6",
+    "matplotlib==3.11.2",
+    "scikit-image==0.26.0",
+    "scikit-learn==1.9.1",
+    "joblib==1.6.0",
+]
+
+[build-system]
+requires = ["poetry-core>=2.0.0"]
+build-backend = "poetry.core.masonry.api"
+
+[tool.poetry]
+package-mode = false
+
+[tool.poetry.group.dev.dependencies]
+pytest = "9.2.0"
+pytest-cov = "7.1.0"
+pytest-mock = "3.17.0"
+ruff = "0.17.8"
+poethepoet = "0.49.0"
+python-dotenv = "1.2.4"
+comet-ml = "3.59.1"
+opik = "2.5.15"
+python-docx = "1.2.0"
+
+[tool.pytest.ini_options]
+minversion = "9.0"
+testpaths = ["tests"]
+pythonpath = [".", "tests"]
+addopts = "-ra --strict-markers"
+markers = [
+    "unit: tests unitaires rapides et isolés",
+    "integration: tests d'intégration sur données synthétiques et répertoires temporaires",
+    "models: tests sur les modèles entraînés réels en lecture seule",
+    "functional: tests fonctionnels gestes vers commandes et stabilisation",
+    "performance: benchmarks informatifs sans seuils bloquants",
+    "acceptance: tests d'acceptation de bout en bout",
+    "webcam: tests matériels optionnels nécessitant une caméra",
+]
+
+[tool.coverage.run]
+source = ["."]
+omit = [
+    "tests/*",
+    "tools/*",
+    "docs/*",
+    "reports/*",
+    "renome.py",
+]
+relative_files = true
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = false
+exclude_also = [
+    "if __name__ == .__main__.:",
+    "if TYPE_CHECKING:",
+    "raise NotImplementedError",
+    "@(abc\\.)?abstractmethod",
+]
+
+[tool.coverage.html]
+directory = "htmlcov"
+
+[tool.coverage.xml]
+output = "coverage.xml"
+
+[tool.ruff]
+target-version = "py311"
+line-length = 120
+extend-exclude = [
+    ".venv",
+    "venv",
+    "env",
+    "ENV",
+    "dataset",
+    "models",
+    "results",
+    "screenshots",
+    "reports",
+    "htmlcov",
+    ".pytest_cache",
+    ".ruff_cache",
+    "__pycache__",
+]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+
+[tool.poe.tasks]
+lint = "ruff check ."
+format = "ruff format ."
+format-check = "ruff format --check ."
+test = "pytest"
+test-unit = "pytest tests/unit"
+test-integration = "pytest tests/integration"
+test-models = "pytest tests/models"
+test-functional = "pytest tests/functional"
+test-performance = "pytest tests/performance"
+test-acceptance = "pytest tests/acceptance"
+test-webcam = "pytest tests/webcam"
+test-all = ["test-unit", "test-integration", "test-models", "test-functional", "test-performance", "test-acceptance"]
+coverage = "pytest --cov --cov-report=term-missing"
+coverage-html = "pytest --cov --cov-report=term-missing --cov-report=html --cov-report=xml"
+train = "python train.py"
+evaluate = "python evaluate.py"
+app = "python app.py"
+collect = "python collect_data.py"
+check = ["lint", "format-check", "test-unit", "test-integration", "test-models"]

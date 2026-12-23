@@ -1,0 +1,63 @@
+% Annexe B — Commandes de reproduction
+\chapter{Commandes de reproduction}
+\label{app:commandes}
+
+Toutes les commandes de cette annexe s'exécutent depuis la racine du projet, sauf indication contraire. Sous Windows, l'environnement virtuel s'active avec \texttt{.venv\textbackslash\allowbreak Scripts\textbackslash\allowbreak Activate.ps1} ; sous Linux ou macOS, remplacer par \texttt{source .venv/bin/activate} et \texttt{python} par \texttt{python3} si nécessaire.
+
+\section{Installation de l'environnement Python}
+
+\begin{lstlisting}[language=bash, numbers=none]
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+\end{lstlisting}
+
+Les versions utilisées lors de la vérification sont détaillées au tableau~\ref{tab:environment} (Python 3.11.8, OpenCV 5.1.0, NumPy 2.4.6, scikit-image 0.26.0, scikit-learn 1.9.1, Matplotlib 3.11.2, joblib 1.6.0, pytest 9.2.0).
+
+\section{Vérification du dataset et chaîne hors ligne}
+
+\begin{lstlisting}[language=bash, numbers=none]
+python collect_data.py --check
+python features.py
+python train.py
+python evaluate.py
+\end{lstlisting}
+
+\begin{itemize}
+  \item \texttt{collect\_data.py --check} vérifie les 750 silhouettes sans ouvrir la caméra ; le résultat attendu sur l'état final est \texttt{CONFORME (0 erreur(s), 0 avertissement(s))}.
+  \item \texttt{features.py} reconstruit les matrices \texttt{.npy}, le fichier \texttt{feature\_metadata.json} et les cinq visualisations HOG. L'option \texttt{--skip-viz} omet les visualisations.
+  \item \texttt{train.py} recharge le cache de caractéristiques si l'empreinte SHA-256 du dataset correspond, sinon le reconstruit, puis entraîne M1 à M4 et met à jour le modèle final M4. L'option \texttt{--rebuild-features} force la reconstruction des caractéristiques.
+  \item \texttt{evaluate.py} évalue les quatre modèles sur le participant 03 et régénère les 30 livrables d'évaluation (métriques, rapports, matrices de confusion, figures et planches d'erreurs).
+\end{itemize}
+
+\section{Tests unitaires et application temps réel}
+
+\begin{lstlisting}[language=bash, numbers=none]
+python -m pytest -q
+python app.py
+python app.py --camera 1
+python app.py --model models\M4_hog_svm.joblib --metadata models\M4_hog_svm.json
+\end{lstlisting}
+
+La suite complète compte 130 tests et s'exécute en environ 28~s sur la machine de vérification. L'application nécessite une webcam ; les touches sont \texttt{b} (calibrer l'arrière-plan, main retirée de la ROI), \texttt{s} (enregistrer une capture du tableau de bord dans \file{screenshots/}) et \texttt{q} ou Échap (quitter). Pour collecter de nouvelles données avec webcam et participants :
+
+\begin{lstlisting}[language=bash, numbers=none]
+python collect_data.py
+python collect_data.py --participant participant_01 --gesture open_hand --session s01
+\end{lstlisting}
+
+\section{Génération des figures du rapport et compilation LaTeX}
+
+Depuis la racine du projet, régénérer d'abord les figures du rapport à partir des données réelles, puis compiler depuis le dossier du rapport :
+
+\begin{lstlisting}[language=bash, numbers=none]
+python reports\technical_report\tools\generate_figures.py
+cd reports\technical_report
+pdflatex main.tex
+bibtex main
+pdflatex main.tex
+pdflatex main.tex
+\end{lstlisting}
+
+La compilation utilise \texttt{pdflatex} avec les paquets français et les extensions listées dans \file{reports/technical_report/README.md}. Sur la machine de vérification, la distribution TinyTeX est installée dans \texttt{\%APPDATA\%\textbackslash TinyTeX\textbackslash bin\textbackslash windows} ; remplacer \texttt{pdflatex} et \texttt{bibtex} par leur chemin complet si nécessaire. Le résultat est \file{reports/technical_report/main.pdf}.

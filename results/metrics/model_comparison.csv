@@ -1,0 +1,5 @@
+﻿model_id,modele,representation,classificateur,accuracy,precision_macro,rappel_macro,f1_macro,temps_moyen_ms,echantillons_test
+M1,Pixels bruts + k-NN,Pixels bruts (4096),k-NN (k=5),0.692000,0.757583,0.692000,0.679322,4.419946,250
+M2,Pixels bruts + SVM (RBF),Pixels bruts (4096),"SVM RBF (C=10, gamma='scale')",0.848000,0.865275,0.848000,0.847989,2.015539,250
+M3,HOG + k-NN,HOG (1764),k-NN (k=5),0.792000,0.836528,0.792000,0.771958,5.717594,250
+M4,HOG + SVM (RBF),HOG (1764),"SVM RBF (C=10, gamma='scale')",0.856000,0.875537,0.856000,0.853388,3.305436,250

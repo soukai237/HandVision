@@ -1,0 +1,75 @@
+# Secrets et configuration locale (ne jamais versionner de clé)
+.env
+.env.*
+!.env.example
+
+# Environnements virtuels
+.venv/
+venv/
+env/
+ENV/
+
+# Caches Python et outils
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+*.egg-info/
+
+# Suivi d'expériences local (Comet ML hors ligne / Opik)
+.cometml-runs/
+.comet_offline/
+comet-runs/
+.opik/
+
+# Données personnelles et dataset collecté (à stocker dans un dépôt privé)
+dataset/participant_*/
+dataset/**/*.png
+dataset/**/*.jpg
+dataset/**/*.jpeg
+!dataset/README.md
+!dataset/.gitkeep
+
+# Modèles entraînés volumineux (à partager via un lien privé)
+models/*.joblib
+models/*.pkl
+!models/README.md
+!models/.gitkeep
+
+# Matrices de caractéristiques volumineuses et fichiers temporaires
+results/features/*.npy
+results/features/*.npz
+*.tmp
+*.log
+temp/
+tmp/
+
+# Sorties de compilation LaTeX
+*.aux
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.lof
+*.lot
+*.out
+*.synctex.gz
+*.toc
+
+# Fichiers temporaires Office et fichier vide accidentel à la racine
+~$*
+/'
+
+# Système et éditeurs
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/
+*.swp

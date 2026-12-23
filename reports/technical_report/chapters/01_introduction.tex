@@ -1,0 +1,96 @@
+% Chapitre 1 — Introduction
+\chapter{Introduction}
+\label{chap:introduction}
+
+\section{Contexte et motivation}
+
+L'interaction homme--machine cherche à réduire la distance entre les gestes naturels d'un utilisateur et les commandes d'un système informatique. La webcam, présente sur la majorité des ordinateurs portables, constitue un capteur accessible pour une interaction sans contact, sans matériel spécialisé ni marqueurs. La reconnaissance de gestes de la main consiste alors à transformer un flux d'images en une décision symbolique : présence d'une main, geste réalisé, puis commande associée.
+
+Les approches contemporaines reposent souvent sur des réseaux de neurones profonds et des modèles pré-entraînés. Ce projet explore au contraire une démarche entièrement classique, exigée par l'énoncé du mini-projet : segmentation par soustraction d'un arrière-plan calibré, seuillage binaire, morphologie mathématique, sélection du plus grand contour, normalisation de la silhouette, extraction de descripteurs (pixels bruts ou histogrammes de gradients orientés) et classification par des algorithmes d'apprentissage automatique (plus proches voisins ou machines à vecteurs de support). Aucun réseau de neurones, aucun modèle pré-entraîné et aucun détecteur externe ne sont utilisés. Ce cadre contraint mais formateur permet de comprendre chaque étape de la chaîne de vision et d'apprentissage, et de mesurer précisément ses forces et ses limites.
+
+Le projet s'inscrit dans le module de Vision Artificielle de l'ENIAD Berkane (Université Mohammed Premier). Il doit produire non seulement un code fonctionnel, mais aussi un dataset réel de 750 silhouettes, quatre modèles comparés dans les mêmes conditions, une application temps réel et un rapport technique reproductible. Toutes les valeurs expérimentales présentées dans ce rapport proviennent des fichiers réellement générés par le projet le 21 décembre 2026 ; aucune métrique, aucune image et aucune capture n'est simulée.
+
+\section{Problématique}
+
+Le problème central peut s'énoncer ainsi : \emph{reconnaître en temps réel cinq gestes statiques de la main à partir d'une webcam, avec des méthodes classiques de vision artificielle, tout en garantissant une évaluation honnête sur un participant jamais vu lors de l'entraînement}. Cette formulation recouvre plusieurs difficultés étroitement liées.
+
+\begin{itemize}
+  \item \textbf{Segmentation sans apprentissage profond.} Il faut isoler la main de l'arrière-plan sans détecteur pré-entraîné, en présence de bruit de capteur, de variations d'éclairage et de doigts fins que la morphologie peut dégrader.
+  \item \textbf{Échelle et orientation.} La distance main--caméra et l'inclinaison du bras varient ; la silhouette doit être normalisée et la coupe de l'avant-bras doit rester valide quelle que soit l'orientation.
+  \item \textbf{Représentation et classification.} Deux représentations de dimensions très différentes (4\,096 pixels bruts contre 1\,764 coefficients HOG) sont confrontées à deux classifieurs (k-NN et SVM à noyau RBF) ; il faut comprendre leurs compromis en exactitude et en temps de calcul.
+  \item \textbf{Généralisation à un participant inconnu.} Le dataset ne contient que trois participants ; l'évaluation doit être séparée strictement par participant afin de détecter une éventuelle fuite de données et de mesurer honnêtement la généralisation.
+  \item \textbf{Temps réel et stabilité.} Les prédictions image par image sont bruitées ; il faut les stabiliser temporellement, ne déclencher chaque commande qu'une seule fois et gérer proprement l'absence de main.
+\end{itemize}
+
+Ces difficultés guident les questions auxquelles le rapport répond : comment segmenter une main de manière déterministe et reproductible ? Quelle représentation et quel classifieur donnent le meilleur compromis entre exactitude et latence ? Les performances mesurées sur un participant inconnu sont-elles suffisantes pour une application interactive, et quelles en sont les limites ?
+
+\section{Objectifs}
+
+L'objectif général est de concevoir, implémenter, entraîner, évaluer et exécuter une application de reconnaissance de gestes de la main en temps réel fondée exclusivement sur des méthodes classiques de vision et d'apprentissage automatique. Il se décline en objectifs spécifiques :
+
+\begin{enumerate}
+  \item extraire une région d'intérêt $300 \times 300$ d'un flux webcam $640 \times 480$ et segmenter la main par différence avec un arrière-plan vide calibré, seuillage, ouverture et fermeture morphologiques, puis sélection du plus grand contour externe ;
+  \item couper l'avant-bras au poignet quelle que soit son orientation, puis normaliser la silhouette en une image binaire $64 \times 64$ centrée, à rapport d'aspect conservé ;
+  \item collecter un dataset équilibré de 750 silhouettes réelles (3 participants $\times$ 5 gestes $\times$ 50 images) sur au moins deux sessions par participant, avec refus automatique des segmentations invalides et des quasi-doublons ;
+  \item construire deux matrices de caractéristiques alignées sur les mêmes images : pixels bruts normalisés (4\,096 dimensions) et descripteur HOG (1\,764 dimensions) ;
+  \item entraîner quatre modèles M1 à M4 et fixer a priori M4 (HOG + SVM RBF) comme modèle final, sans utiliser le participant de test pour régler ou choisir un modèle ;
+  \item évaluer les quatre modèles sur le même participant réservé, avec exactitude, précision, rappel, F1 macro, matrices de confusion, temps d'inférence par image et analyse des erreurs ;
+  \item intégrer le modèle final dans une application temps réel avec tableau de bord, mesure de FPS, stabilisation majoritaire sur cinq prédictions, déclenchement unique des commandes et gestion de l'absence de main ;
+  \item vérifier le code par une suite de tests unitaires automatisés et documenter les résultats, les limites et les perspectives.
+\end{enumerate}
+
+\section{Périmètre et contraintes}
+
+Le système reconnaît cinq gestes statiques, chacun associé à une commande affichée dans l'application. Le tableau~\ref{tab:gestures_commands} reprend la correspondance définie dans \file{config.py}. L'absence de main n'est pas une sixième classe : elle est détectée par la chaîne de segmentation (aucun contour retenu ou silhouette absente) et traitée sans appeler le classifieur.
+
+\begin{table}[H]
+\centering
+\small
+\caption{Cinq classes de gestes reconnues et commandes associées. L'absence de main est gérée par la segmentation, pas par le classifieur.}
+\label{tab:gestures_commands}
+\begin{tabular}{@{}lL{5.3cm}L{4.2cm}@{}}
+\toprule
+Classe & Description gestuelle & Commande affichée \\
+\midrule
+\cls{fist}         & Poing fermé, pouce replié    & Pause \\
+\cls{one_finger}   & Index seul levé              & Sélectionner \\
+\cls{two_fingers}  & Index et majeur levés        & Suivant \\
+\cls{open_hand}    & Main ouverte, doigts écartés & Lecture \\
+\cls{thumbs_up}    & Pouce levé, autres doigts repliés & Valider \\
+\midrule
+\emph{Aucune main} & Main hors de la ROI ou non détectée & Aucune commande ; historique réinitialisé \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Les contraintes suivantes délimitent le périmètre du projet :
+
+\begin{itemize}
+  \item \textbf{Méthodes classiques uniquement.} Le code n'utilise ni réseau de neurones, ni modèle pré-entraîné, ni bibliothèque de détection de main. Les seuls traitements sont OpenCV, NumPy, scikit-image pour le HOG et scikit-learn pour les classifieurs.
+  \item \textbf{Arrière-plan statique et calibré.} L'utilisateur retire sa main de la ROI et appuie sur la touche \texttt{b} pour mémoriser l'arrière-plan ; toute variation importante de l'éclairage ou du fond impose une recalibration.
+  \item \textbf{Une seule main.} Le plus grand contour externe est retenu ; la présence simultanée de deux mains dans la ROI n'est pas gérée.
+  \item \textbf{Gestes statiques.} Aucune modélisation temporelle du mouvement n'est réalisée ; la stabilité repose sur un vote majoritaire portant sur les cinq dernières prédictions.
+  \item \textbf{Commandes simulées dans l'interface.} Les commandes Pause, Sélectionner, Suivant, Lecture et Valider sont affichées, horodatées et historisées ; elles ne pilotent pas de lecteur multimédia externe.
+  \item \textbf{Données réelles et confidentielles.} Les silhouettes sont issues de véritables captures webcam de trois participants anonymes ; elles ne contiennent ni couleur ni visage et ne sont pas générées artificiellement.
+\end{itemize}
+
+\section{Démarche et contributions}
+
+La démarche suit l'ordre logique du projet, de la donnée vers l'application. Un dataset de 750 silhouettes a d'abord été collecté avec un outil interactif contrôlant la qualité de chaque segmentation. Les caractéristiques pixels et HOG ont ensuite été extraites pour les mêmes 750 images. Quatre configurations M1 à M4 ont été entraînées uniquement sur les participants 01 et 02 (500 images), puis évaluées sur le participant 03 réservé (250 images). Enfin, le modèle final M4 a été intégré à une application temps réel et l'ensemble du code a été couvert par 130 tests unitaires.
+
+Les contributions concrètes sont les suivantes :
+
+\begin{itemize}
+  \item une chaîne de segmentation et de normalisation déterministe, avec coupe de l'avant-bras invariante à l'échelle et panneau de visualisation des étapes intermédiaires ;
+  \item un dataset équilibré de 750 silhouettes binaires $64 \times 64$, réparties sur trois participants et deux sessions, sans doublon exact ;
+  \item une comparaison contrôlée de deux représentations et de deux classifieurs, avec un protocole strict par participant et un modèle final fixé a priori ;
+  \item des résultats expérimentaux complets : métriques globales et par classe, matrices de confusion, exemples d'erreurs, temps d'inférence et analyse de significativité ;
+  \item une application temps réel à tableau de bord $1300 \times 660$, avec stabilisation, verrouillage des commandes, réarmement au retrait de la main et mesure de FPS ;
+  \item une suite de 130 tests unitaires et des artefacts reproductibles (matrices, modèles, métadonnées, captures).
+\end{itemize}
+
+Une attention particulière a été portée à l'honnêteté expérimentale. Le participant de test n'a jamais participé à l'entraînement ni au réglage des hyperparamètres ; M4 est fixé dans la configuration avant l'évaluation ; les quatre modèles sont mesurés dans des conditions identiques ; les résultats moins favorables, comme le faible rappel de \cls{thumbs_up}, sont rapportés et analysés sans embellissement.
+
+\section{Organisation du rapport}
+
+Le rapport est organisé en dix chapitres. Le chapitre~\ref{chap:fondements} présente les fondements théoriques de la chaîne de vision, des descripteurs, des classifieurs et des métriques. Le chapitre~\ref{chap:conception} décrit la conception et l'architecture logicielle. Le chapitre~\ref{chap:vision} détaille la chaîne de prétraitement et de segmentation réellement implémentée. Le chapitre~\ref{chap:dataset} analyse le dataset collecté. Le chapitre~\ref{chap:modeles} présente les caractéristiques extraites et les quatre modèles. Le chapitre~\ref{chap:evaluation} expose le protocole, les résultats et l'analyse des erreurs. Le chapitre~\ref{chap:application} décrit l'application temps réel et ses captures. Le chapitre~\ref{chap:tests} rassemble les tests, les limites et les perspectives. Le chapitre~\ref{chap:conclusion} conclut. Quatre annexes complètent l'inventaire des fichiers, les commandes de reproduction, les compléments visuels et la liste des champs à compléter.

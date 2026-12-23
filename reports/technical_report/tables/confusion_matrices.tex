@@ -1,0 +1,71 @@
+% Matrices de confusion des quatre modèles (effectifs)
+\begin{table}[H]
+\centering
+\caption{Matrices de confusion des quatre modèles sur les 250 images de test (lignes : geste réel ; colonnes : geste prédit ; 50 images par classe). Abréviations : F = \texttt{fist}, I = \texttt{one\_finger}, D = \texttt{two\_fingers}, O = \texttt{open\_hand}, T = \texttt{thumbs\_up}.}
+\label{tab:confusion_matrices}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\renewcommand{\arraystretch}{1.08}
+\begin{minipage}[t]{0.485\textwidth}
+\centering
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+ & F & I & D & O & T \\
+\midrule
+F & 50 & 0  & 0  & 0  & 0  \\
+I & 5  & 43 & 0  & 0  & 2  \\
+D & 0  & 17 & 33 & 0  & 0  \\
+O & 0  & 1  & 22 & 27 & 0  \\
+T & 26 & 4  & 0  & 0  & 20 \\
+\bottomrule
+\end{tabular}\\[3pt]
+(a) M1 — pixels bruts + k-NN
+\end{minipage}\hfill
+\begin{minipage}[t]{0.485\textwidth}
+\centering
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+ & F & I & D & O & T \\
+\midrule
+F & 49 & 0  & 0  & 0  & 1  \\
+I & 4  & 42 & 2  & 0  & 2  \\
+D & 0  & 10 & 40 & 0  & 0  \\
+O & 0  & 1  & 2  & 47 & 0  \\
+T & 15 & 1  & 0  & 0  & 34 \\
+\bottomrule
+\end{tabular}\\[3pt]
+(b) M2 — pixels bruts + SVM RBF
+\end{minipage}
+
+\vspace{8pt}
+\begin{minipage}[t]{0.485\textwidth}
+\centering
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+ & F & I & D & O & T \\
+\midrule
+F & 49 & 1  & 0  & 0  & 0  \\
+I & 4  & 44 & 0  & 0  & 2  \\
+D & 0  & 8  & 42 & 0  & 0  \\
+O & 0  & 0  & 1  & 49 & 0  \\
+T & 29 & 7  & 0  & 0  & 14 \\
+\bottomrule
+\end{tabular}\\[3pt]
+(c) M3 — HOG + k-NN
+\end{minipage}\hfill
+\begin{minipage}[t]{0.485\textwidth}
+\centering
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+ & F & I & D & O & T \\
+\midrule
+F & 49 & 0  & 0  & 0  & 1  \\
+I & 4  & 40 & 3  & 0  & 3  \\
+D & 0  & 4  & 46 & 0  & 0  \\
+O & 0  & 0  & 0  & 50 & 0  \\
+T & 20 & 1  & 0  & 0  & 29 \\
+\bottomrule
+\end{tabular}\\[3pt]
+(d) M4 — HOG + SVM RBF (modèle final)
+\end{minipage}
+\end{table}

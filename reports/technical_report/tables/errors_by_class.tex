@@ -1,0 +1,20 @@
+% Erreurs par classe réelle
+\begin{table}[H]
+\centering
+\small
+\caption{Répartition des erreurs de classification par geste réellement présenté, pour chaque modèle (50 images par classe, soit 250 images de test).}
+\label{tab:errors_by_class}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Geste réel & M1 (pixels + k-NN) & M2 (pixels + SVM) & M3 (HOG + k-NN) & M4 (HOG + SVM) \\
+\midrule
+\texttt{fist}         & 0  & 1  & 1  & 1 \\
+\texttt{one\_finger}  & 7  & 8  & 6  & 10 \\
+\texttt{two\_fingers} & 17 & 10 & 8  & 4 \\
+\texttt{open\_hand}   & 23 & 3  & 1  & 0 \\
+\texttt{thumbs\_up}   & 30 & 16 & 36 & 21 \\
+\midrule
+Total & 77 & 38 & 52 & 36 \\
+\bottomrule
+\end{tabular}
+\end{table}

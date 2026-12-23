@@ -1,0 +1,510 @@
+{
+  "model_id": "M1",
+  "name": "Pixels bruts + k-NN",
+  "test_participants": [
+    "participant_03"
+  ],
+  "test_samples": 250,
+  "misclassified_count": 77,
+  "top_confusions": [
+    {
+      "true": "thumbs_up",
+      "predicted": "fist",
+      "count": 26
+    },
+    {
+      "true": "open_hand",
+      "predicted": "two_fingers",
+      "count": 22
+    },
+    {
+      "true": "two_fingers",
+      "predicted": "one_finger",
+      "count": 17
+    },
+    {
+      "true": "one_finger",
+      "predicted": "fist",
+      "count": 5
+    },
+    {
+      "true": "thumbs_up",
+      "predicted": "one_finger",
+      "count": 4
+    },
+    {
+      "true": "one_finger",
+      "predicted": "thumbs_up",
+      "count": 2
+    },
+    {
+      "true": "open_hand",
+      "predicted": "one_finger",
+      "count": 1
+    }
+  ],
+  "errors": [
+    {
+      "sample_index": 53,
+      "image": "participant_03/one_finger/s01_0004.png",
+      "true": "one_finger",
+      "predicted": "fist"
+    },
+    {
+      "sample_index": 54,
+      "image": "participant_03/one_finger/s01_0005.png",
+      "true": "one_finger",
+      "predicted": "thumbs_up"
+    },
+    {
+      "sample_index": 56,
+      "image": "participant_03/one_finger/s01_0007.png",
+      "true": "one_finger",
+      "predicted": "thumbs_up"
+    },
+    {
+      "sample_index": 57,
+      "image": "participant_03/one_finger/s01_0008.png",
+      "true": "one_finger",
+      "predicted": "fist"
+    },
+    {
+      "sample_index": 78,
+      "image": "participant_03/one_finger/s01_0029.png",
+      "true": "one_finger",
+      "predicted": "fist"
+    },
+    {
+      "sample_index": 79,
+      "image": "participant_03/one_finger/s01_0030.png",
+      "true": "one_finger",
+      "predicted": "fist"
+    },
+    {
+      "sample_index": 80,
+      "image": "participant_03/one_finger/s01_0031.png",
+      "true": "one_finger",
+      "predicted": "fist"
+    },
+    {
+      "sample_index": 102,
+      "image": "participant_03/two_fingers/s01_0003.png",
+      "true": "two_fingers",
+      "predicted": "one_finger"
+    },
+    {
+      "sample_index": 109,
+      "image": "participant_03/two_fingers/s01_0010.png",
+      "true": "two_fingers",
+      "predicted": "one_finger"
+    },
+    {
+      "sample_index": 110,
+      "image": "participant_03/two_fingers/s01_0011.png",
+      "true": "two_fingers",
+      "predicted": "one_finger"
+    },
+    {
+      "sample_index": 131,
+      "image": "participant_03/two_fingers/s02_0001.png",
+      "true": "two_fingers",
+      "predicted": "one_finger"
+    },
+    {
+      "sample_index": 132,
+      "image": "participant_03/two_fingers/s02_0002.png",
+      "true": "two_fingers",
+      "predicted": "one_finger"
+    },
+    {
+      "sample_index": 133,
+      "image": "participant_03/two_fingers/s02_0003.png",
+      "true": "two_fingers",
+      "predicted": "one_finger"
+    },
+    {
+      "sample_index": 134,
+      "image": "participant_03/two_fingers/s02_0004.png",
+      "true": "two_fingers",
+      "predicted": "one_finger"
+    },
+    {
+      "sample_index": 135,
+      "image": "participant_03/two_fingers/s02_0005.png",
+      "true": "two_fingers",
+      "predicted": "one_finger"
+    },
+    {
+      "sample_index": 136,
+      "image": "participant_03/two_fingers/s02_0006.png",
+      "true": "two_fingers",
+      "predicted": "one_finger"
+    },
+    {
+      "sample_index": 137,
+      "image": "participant_03/two_fingers/s02_0007.png",
+      "true": "two_fingers",
+      "predicted": "one_finger"
+    },
+    {
+      "sample_index": 138,
+      "image": "participant_03/two_fingers/s02_0008.png",
+      "true": "two_fingers",
+      "predicted": "one_finger"
+    },
+    {
+      "sample_index": 139,
+      "image": "participant_03/two_fingers/s02_0009.png",
+      "true": "two_fingers",
+      "predicted": "one_finger"
+    },
+    {
+      "sample_index": 140,
+      "image": "participant_03/two_fingers/s02_0010.png",
+      "true": "two_fingers",
+      "predicted": "one_finger"
+    },
+    {
+      "sample_index": 141,
+      "image": "participant_03/two_fingers/s02_0011.png",
+      "true": "two_fingers",
+      "predicted": "one_finger"
+    },
+    {
+      "sample_index": 142,
+      "image": "participant_03/two_fingers/s02_0012.png",
+      "true": "two_fingers",
+      "predicted": "one_finger"
+    },
+    {
+      "sample_index": 143,
+      "image": "participant_03/two_fingers/s02_0013.png",
+      "true": "two_fingers",
+      "predicted": "one_finger"
+    },
+    {
+      "sample_index": 144,
+      "image": "participant_03/two_fingers/s02_0014.png",
+      "true": "two_fingers",
+      "predicted": "one_finger"
+    },
+    {
+      "sample_index": 152,
+      "image": "participant_03/open_hand/s01_0003.png",
+      "true": "open_hand",
+      "predicted": "two_fingers"
+    },
+    {
+      "sample_index": 153,
+      "image": "participant_03/open_hand/s01_0004.png",
+      "true": "open_hand",
+      "predicted": "two_fingers"
+    },
+    {
+      "sample_index": 154,
+      "image": "participant_03/open_hand/s01_0005.png",
+      "true": "open_hand",
+      "predicted": "two_fingers"
+    },
+    {
+      "sample_index": 159,
+      "image": "participant_03/open_hand/s01_0010.png",
+      "true": "open_hand",
+      "predicted": "two_fingers"
+    },
+    {
+      "sample_index": 162,
+      "image": "participant_03/open_hand/s01_0013.png",
+      "true": "open_hand",
+      "predicted": "two_fingers"
+    },
+    {
+      "sample_index": 166,
+      "image": "participant_03/open_hand/s01_0017.png",
+      "true": "open_hand",
+      "predicted": "two_fingers"
+    },
+    {
+      "sample_index": 167,
+      "image": "participant_03/open_hand/s01_0018.png",
+      "true": "open_hand",
+      "predicted": "two_fingers"
+    },
+    {
+      "sample_index": 168,
+      "image": "participant_03/open_hand/s01_0019.png",
+      "true": "open_hand",
+      "predicted": "two_fingers"
+    },
+    {
+      "sample_index": 171,
+      "image": "participant_03/open_hand/s01_0022.png",
+      "true": "open_hand",
+      "predicted": "two_fingers"
+    },
+    {
+      "sample_index": 172,
+      "image": "participant_03/open_hand/s01_0023.png",
+      "true": "open_hand",
+      "predicted": "two_fingers"
+    },
+    {
+      "sample_index": 174,
+      "image": "participant_03/open_hand/s01_0025.png",
+      "true": "open_hand",
+      "predicted": "two_fingers"
+    },
+    {
+      "sample_index": 175,
+      "image": "participant_03/open_hand/s01_0026.png",
+      "true": "open_hand",
+      "predicted": "two_fingers"
+    },
+    {
+      "sample_index": 176,
+      "image": "participant_03/open_hand/s01_0027.png",
+      "true": "open_hand",
+      "predicted": "one_finger"
+    },
+    {
+      "sample_index": 177,
+      "image": "participant_03/open_hand/s01_0028.png",
+      "true": "open_hand",
+      "predicted": "two_fingers"
+    },
+    {
+      "sample_index": 178,
+      "image": "participant_03/open_hand/s01_0029.png",
+      "true": "open_hand",
+      "predicted": "two_fingers"
+    },
+    {
+      "sample_index": 179,
+      "image": "participant_03/open_hand/s01_0030.png",
+      "true": "open_hand",
+      "predicted": "two_fingers"
+    },
+    {
+      "sample_index": 187,
+      "image": "participant_03/open_hand/s02_0008.png",
+      "true": "open_hand",
+      "predicted": "two_fingers"
+    },
+    {
+      "sample_index": 188,
+      "image": "participant_03/open_hand/s02_0009.png",
+      "true": "open_hand",
+      "predicted": "two_fingers"
+    },
+    {
+      "sample_index": 189,
+      "image": "participant_03/open_hand/s02_0010.png",
+      "true": "open_hand",
+      "predicted": "two_fingers"
+    },
+    {
+      "sample_index": 191,
+      "image": "participant_03/open_hand/s02_0012.png",
+      "true": "open_hand",
+      "predicted": "two_fingers"
+    },
+    {
+      "sample_index": 192,
+      "image": "participant_03/open_hand/s02_0013.png",
+      "true": "open_hand",
+      "predicted": "two_fingers"
+    },
+    {
+      "sample_index": 196,
+      "image": "participant_03/open_hand/s02_0017.png",
+      "true": "open_hand",
+      "predicted": "two_fingers"
+    },
+    {
+      "sample_index": 199,
+      "image": "participant_03/open_hand/s02_0020.png",
+      "true": "open_hand",
+      "predicted": "two_fingers"
+    },
+    {
+      "sample_index": 201,
+      "image": "participant_03/thumbs_up/s01_0002.png",
+      "true": "thumbs_up",
+      "predicted": "one_finger"
+    },
+    {
+      "sample_index": 202,
+      "image": "participant_03/thumbs_up/s01_0003.png",
+      "true": "thumbs_up",
+      "predicted": "one_finger"
+    },
+    {
+      "sample_index": 205,
+      "image": "participant_03/thumbs_up/s01_0006.png",
+      "true": "thumbs_up",
+      "predicted": "one_finger"
+    },
+    {
+      "sample_index": 206,
+      "image": "participant_03/thumbs_up/s01_0007.png",
+      "true": "thumbs_up",
+      "predicted": "fist"
+    },
+    {
+      "sample_index": 208,
+      "image": "participant_03/thumbs_up/s01_0009.png",
+      "true": "thumbs_up",
+      "predicted": "fist"
+    },
+    {
+      "sample_index": 209,
+      "image": "participant_03/thumbs_up/s01_0010.png",
+      "true": "thumbs_up",
+      "predicted": "one_finger"
+    },
+    {
+      "sample_index": 215,
+      "image": "participant_03/thumbs_up/s01_0016.png",
+      "true": "thumbs_up",
+      "predicted": "fist"
+    },
+    {
+      "sample_index": 217,
+      "image": "participant_03/thumbs_up/s01_0018.png",
+      "true": "thumbs_up",
+      "predicted": "fist"
+    },
+    {
+      "sample_index": 218,
+      "image": "participant_03/thumbs_up/s01_0019.png",
+      "true": "thumbs_up",
+      "predicted": "fist"
+    },
+    {
+      "sample_index": 220,
+      "image": "participant_03/thumbs_up/s01_0021.png",
+      "true": "thumbs_up",
+      "predicted": "fist"
+    },
+    {
+      "sample_index": 221,
+      "image": "participant_03/thumbs_up/s01_0022.png",
+      "true": "thumbs_up",
+      "predicted": "fist"
+    },
+    {
+      "sample_index": 222,
+      "image": "participant_03/thumbs_up/s01_0023.png",
+      "true": "thumbs_up",
+      "predicted": "fist"
+    },
+    {
+      "sample_index": 224,
+      "image": "participant_03/thumbs_up/s01_0025.png",
+      "true": "thumbs_up",
+      "predicted": "fist"
+    },
+    {
+      "sample_index": 226,
+      "image": "participant_03/thumbs_up/s02_0002.png",
+      "true": "thumbs_up",
+      "predicted": "fist"
+    },
+    {
+      "sample_index": 227,
+      "image": "participant_03/thumbs_up/s02_0003.png",
+      "true": "thumbs_up",
+      "predicted": "fist"
+    },
+    {
+      "sample_index": 229,
+      "image": "participant_03/thumbs_up/s02_0005.png",
+      "true": "thumbs_up",
+      "predicted": "fist"
+    },
+    {
+      "sample_index": 230,
+      "image": "participant_03/thumbs_up/s02_0006.png",
+      "true": "thumbs_up",
+      "predicted": "fist"
+    },
+    {
+      "sample_index": 231,
+      "image": "participant_03/thumbs_up/s02_0007.png",
+      "true": "thumbs_up",
+      "predicted": "fist"
+    },
+    {
+      "sample_index": 232,
+      "image": "participant_03/thumbs_up/s02_0008.png",
+      "true": "thumbs_up",
+      "predicted": "fist"
+    },
+    {
+      "sample_index": 233,
+      "image": "participant_03/thumbs_up/s02_0009.png",
+      "true": "thumbs_up",
+      "predicted": "fist"
+    },
+    {
+      "sample_index": 234,
+      "image": "participant_03/thumbs_up/s02_0010.png",
+      "true": "thumbs_up",
+      "predicted": "fist"
+    },
+    {
+      "sample_index": 239,
+      "image": "participant_03/thumbs_up/s02_0015.png",
+      "true": "thumbs_up",
+      "predicted": "fist"
+    },
+    {
+      "sample_index": 240,
+      "image": "participant_03/thumbs_up/s02_0016.png",
+      "true": "thumbs_up",
+      "predicted": "fist"
+    },
+    {
+      "sample_index": 241,
+      "image": "participant_03/thumbs_up/s02_0017.png",
+      "true": "thumbs_up",
+      "predicted": "fist"
+    },
+    {
+      "sample_index": 242,
+      "image": "participant_03/thumbs_up/s02_0018.png",
+      "true": "thumbs_up",
+      "predicted": "fist"
+    },
+    {
+      "sample_index": 243,
+      "image": "participant_03/thumbs_up/s02_0019.png",
+      "true": "thumbs_up",
+      "predicted": "fist"
+    },
+    {
+      "sample_index": 244,
+      "image": "participant_03/thumbs_up/s02_0020.png",
+      "true": "thumbs_up",
+      "predicted": "fist"
+    },
+    {
+      "sample_index": 245,
+      "image": "participant_03/thumbs_up/s02_0021.png",
+      "true": "thumbs_up",
+      "predicted": "fist"
+    },
+    {
+      "sample_index": 246,
+      "image": "participant_03/thumbs_up/s02_0022.png",
+      "true": "thumbs_up",
+      "predicted": "fist"
+    },
+    {
+      "sample_index": 247,
+      "image": "participant_03/thumbs_up/s02_0023.png",
+      "true": "thumbs_up",
+      "predicted": "fist"
+    }
+  ]
+}
