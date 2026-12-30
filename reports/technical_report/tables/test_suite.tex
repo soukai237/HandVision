@@ -1,22 +1,21 @@
-% Suite de tests unitaires
 \begin{table}[H]
 \centering
 \small
-\caption{Répartition des 130 tests unitaires pytest par fichier et principaux contrôles exercés.}
+\caption{Répartition des 180 tests pytest par catégorie et principaux contrôles exercés.}
 \label{tab:test_suite}
-\begin{tabularx}{\textwidth}{@{}L{4.2cm}cY@{}}
+\begin{tabularx}{\textwidth}{@{}L{5.0cm}cY@{}}
 \toprule
-Fichier & Tests & Principaux contrôles \\
+Catégorie & Tests & Principaux contrôles \\
 \midrule
-\file{tests/test_preprocessing.py} & 27 & Extraction ROI, prétraitement, seuillage, morphologie, plus grand contour, coupe de l'avant-bras, normalisation, contrôle qualité, panneau d'étapes, erreurs caméra \\
-\file{tests/test_features.py} & 16 & Pixels (4\,096), HOG (1\,764) et paramètres, découverte du dataset, empreinte SHA-256, alignement des matrices, sauvegarde/rechargement, visualisations HOG, CLI \\
-\file{tests/test_train.py} & 10 & Séparation stricte par participant, rejet des fuites, M1--M4 et hyperparamètres, métadonnées, copie du modèle final M4, chargement vérifié, prédiction, cache par empreinte \\
-\file{tests/test_evaluate.py} & 15 & Cohérence du protocole, métriques recalculées indépendamment, 30 livrables, matrices et figures, exemples d'erreurs, déterminisme, CLI \\
-\file{tests/test_app.py} & 22 & Stabilisation 5/3, déclenchement unique et réarmement, absence de main sans appel au classifieur, FPS, panneaux, tableau de bord $1300 \times 660$, CLI \\
-\file{tests/test_collect_data.py} & 36 & Nommage des sessions, IoU et quasi-doublons, refus des mauvaises segmentations, reprise, validation complète du dataset, aides interactives, CLI \\
-\file{tests/test_ui.py} & 4 & Translittération ASCII, panneaux texte, sauvegarde PNG unique \\
+\file{tests/unit/} & 83 & Prétraitement et segmentation (27), caractéristiques (16), configuration (5), interface et captures (4), suivi optionnel Comet/Opik et faux SDK (31) \\
+\file{tests/integration/} & 61 & Collecte (36), évaluation (15), entraînement (10) sur données synthétiques et répertoires temporaires \\
+\file{tests/functional/} & 22 & Stabilisation 5/3, déclenchement unique et réarmement, absence de main sans appel au classifieur, FPS, panneaux, tableau de bord $1300 \times 660$, CLI \\
+\file{tests/models/} & 9 & Modèles réels M1--M4 et modèle final en lecture seule, métadonnées, prédictions \\
+\file{tests/performance/} & 3 & Benchmarks informatifs sans seuils bloquants \\
+\file{tests/acceptance/} & 1 & Parcours de bout en bout de la chaîne \\
+\file{tests/webcam/} & 1 & Protocole webcam manuel, ignoré sans caméra ou sans variable dédiée \\
 \midrule
-Total & 130 & Suite complète réussie (0 échec) \\
+Total & 180 & 179 réussis, 1 ignoré (webcam optionnelle) ; couverture globale 88\,\% \\
 \bottomrule
 \end{tabularx}
 \end{table}

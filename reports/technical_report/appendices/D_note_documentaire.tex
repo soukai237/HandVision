@@ -1,0 +1,16 @@
+\chapter{Note documentaire et dépôt}
+\label{app:documentation}
+
+\section{Informations de couverture}
+
+La page de couverture et les métadonnées PDF ont été finalisées avec les informations fournies par les auteurs : le rapport est réalisé par Ahmadou Soukairadjou et El Moustapha Sidi El Moctar, encadré par Ali El Habchi, pour l'année universitaire 2026/2027. Tous les champs de la page de couverture sont désormais renseignés ; aucun n'est laissé à compléter.
+
+\section{Dépôt Git et accès aux données}
+
+Le projet est versionné dans un dépôt Git public accessible à l'adresse \url{https://github.com/soukai237/HandVision.git}, sur la branche \texttt{main}. Le code source, les tests, la configuration Poetry, le workflow d'intégration continue et la documentation sont suivis. Le dataset (750 silhouettes) et les modèles binaires (\file{.joblib}) ne sont pas versionnés afin d'éviter d'alourdir le dépôt et de préserver la confidentialité des données ; les métadonnées JSON, les résultats d'évaluation et les captures sont suivis. Le dataset et les modèles restent disponibles localement dans l'environnement de reproduction. Un éventuel accès privé au dataset et aux modèles binaires pourra être communiqué séparément.
+
+\section{Cohérence documentaire et choix de rédaction}
+
+Toutes les valeurs expérimentales, tous les identifiants de participants (anonymes), toutes les figures et toutes les captures proviennent des fichiers réels du projet. Les commandes sont décrites comme simulées dans l'interface car le code les affiche et les historise sans piloter de logiciel externe. Aucun test physique n'est inventé : les validations rapportées sont la suite de 180 tests automatisés (179 réussis, 1 ignoré optionnel webcam), la couverture de 88\,\%, le contrôle automatique du dataset et les captures réelles du tableau de bord.
+
+Le README racine et la documentation de développement ont été mis à jour pour refléter l'état industrialisé du projet (Poetry, Ruff, tests, couverture, suivi optionnel et CI). Certains documents historiques conservent néanmoins des états antérieurs : \file{dataset/README.md}, \file{dataset/duplicates_report.csv}, la section finale de \file{results/metrics/evaluation_summary.md} et les anciens rapports \file{rapport_technique.md} et \file{rapport_technique.docx}. Ces documents ne sont pas utilisés comme source de vérité ; les écarts sont inventoriés dans \file{AUDIT_PROJET.md}, et le présent rapport s'appuie exclusivement sur l'état vérifié des sources et des artefacts.

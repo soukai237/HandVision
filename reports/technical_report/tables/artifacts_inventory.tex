@@ -8,8 +8,9 @@
 \toprule
 Catégorie & Emplacement & Contenu vérifié \\
 \midrule
-Code source & Racine du projet & 8 modules Python : \file{config.py}, \file{preprocessing.py}, \file{ui.py}, \file{features.py}, \file{collect_data.py}, \file{train.py}, \file{evaluate.py}, \file{app.py} \\
-Tests unitaires & \file{tests/} & \file{conftest.py} et 7 fichiers \file{test_*.py} ; 130 tests réussis \\
+Code source & Racine du projet & 8 modules Python : \file{config.py}, \file{preprocessing.py}, \file{ui.py}, \file{features.py}, \file{collect_data.py}, \file{train.py}, \file{evaluate.py}, \file{app.py}, et le package \file{tracking/} \\
+Tests automatisés & \file{tests/} & Sous-dossiers \file{unit/}, \file{integration/}, \file{models/}, \file{functional/}, \file{performance/}, \file{acceptance/} et \file{webcam/} ; 180 tests (179 réussis, 1 ignoré optionnel webcam) ; couverture 88\,\% \\
+Industrialisation & Racine du projet & \file{pyproject.toml}, \file{poetry.lock}, \file{.env.example}, \file{.github/workflows/ci.yml} : Poetry, Poethepoet, Ruff, pytest/couverture, suivi optionnel documenté et CI GitHub Actions \\
 Dataset & \file{dataset/} & 3 participants $\times$ 5 gestes $\times$ 50 images = 750 silhouettes PNG $64 \times 64$ \texttt{uint8} binaires, 2 sessions par participant \\
 Caractéristiques & \file{results/features/} & 5 tableaux \texttt{.npy} (\texttt{X\_pixels}, \texttt{X\_hog}, \texttt{y}, \texttt{participants}, \texttt{image\_paths}) et \file{feature_metadata.json} \\
 Modèles & \file{models/} & 4 modèles M1--M4 en \file{.joblib} et \file{.json}, copie \file{final_model.joblib} et \file{final_model.json}, \file{README.md} \\

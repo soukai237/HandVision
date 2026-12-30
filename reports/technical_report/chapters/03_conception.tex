@@ -14,7 +14,7 @@ Les exigences non fonctionnelles ont également guidé l'architecture :
   \item \textbf{Honnêteté expérimentale.} La séparation par participant est vérifiée par le code ; le participant de test est refusé dans l'entraînement ; le modèle final M4 est fixé a priori ; les paramètres ne sont pas réglés sur le test.
   \item \textbf{Temps réel.} La chaîne par image doit rester légère : ROI par simple découpage, opérations OpenCV natives, descripteur HOG de 1\,764 dimensions et SVM pré-entraîné.
   \item \textbf{Robustesse de fonctionnement.} Les erreurs de caméra, de calibration, de dimensions ou de métadonnées sont détectées et signalées par des messages explicites ; la collecte refuse les segmentations incorrectes.
-  \item \textbf{Modularité et testabilité.} La logique de stabilisation, de commande et de reconnaissance est séparée de l'affichage ; les fonctions de prétraitement et d'extraction sont testables sans webcam ; 130 tests unitaires couvrent les modules.
+  \item \textbf{Modularité et testabilité.} La logique de stabilisation, de commande et de reconnaissance est séparée de l'affichage ; les fonctions de prétraitement et d'extraction sont testables sans webcam ; 180 tests automatisés (179 réussis, 1 ignoré optionnel webcam) avec 88\,\% de couverture vérifient les modules.
   \item \textbf{Portabilité et confidentialité.} Les chemins sont dérivés du dossier du projet ; les silhouettes ne contiennent ni couleur ni visage et sont exclues du dépôt Git.
 \end{itemize}
 
@@ -26,43 +26,46 @@ Le projet est organisé en deux chaînes complémentaires qui partagent la même
 \begin{figure}[H]
 \centering
 \resizebox{\textwidth}{!}{%
-\begin{tikzpicture}[font=\scriptsize]
-  % Barre de configuration
+\begin{tikzpicture}[x=1cm,y=1cm,font=\scriptsize,
+  box/.style={draw=eniadblue!75, fill=eniadblue!4, rounded corners=2pt, align=center, font=\scriptsize\sffamily, inner sep=4pt, minimum height=1.15cm},
+  accentbox/.style={draw=eniadorange!85!black, fill=eniadorange!10, rounded corners=2pt, align=center, font=\scriptsize\sffamily\bfseries, inner sep=4pt, minimum height=1.15cm},
+  tealbox/.style={draw=eniadteal!80!black, fill=eniadteal!7, rounded corners=2pt, align=center, font=\scriptsize\sffamily, inner sep=4pt, minimum height=1.15cm},
+  arrow/.style={-latex, draw=muted!80!black, line width=0.8pt},
+  dashedarrow/.style={-latex, draw=muted!80!black, line width=0.7pt, dashed}
+]
   \node[draw=eniadorange!85!black, fill=eniadorange!10, rounded corners=2pt,
-        minimum width=15.0cm, minimum height=0.55cm, align=center]
-        at (0,4.20) {\texttt{config.py} : chemins, ROI, seuils, classes, HOG, hyperparamètres M1--M4, protocole, stabilisation};
+        minimum width=15.4cm, minimum height=0.55cm, align=center, font=\scriptsize\sffamily]
+        at (0,4.45) {\texttt{config.py} : chemins, ROI, seuils, classes, HOG, hyperparamètres M1--M4, protocole, stabilisation};
 
-  % Groupe hors ligne
-  \fill[eniadblue!4, rounded corners=3pt] (-7.45,2.10) rectangle (7.45,3.72);
-  \node[anchor=north west, font=\scriptsize\sffamily\bfseries, text=eniadblue] at (-7.35,3.68) {Chaîne hors ligne (artefacts persistants)};
+  \fill[eniadblue!4, rounded corners=3pt] (-7.7,1.95) rectangle (7.7,4.02);
+  \node[anchor=north west, font=\scriptsize\sffamily\bfseries, text=eniadblue] at (-7.55,3.97) {Chaîne hors ligne (artefacts persistants)};
 
-  \node[box, text width=2.45cm, minimum height=0.95cm] (t1) at (-6.20,2.75) {{\scriptsize\texttt{collect\_data.py}}\\Collecte webcam\\contrôles qualité};
-  \node[tealbox, text width=2.45cm, minimum height=0.95cm] (t2) at (-3.10,2.75) {\texttt{dataset/}\\750 silhouettes\\$64\times64$ binaires};
-  \node[box, text width=2.45cm, minimum height=0.95cm] (t3) at (0.00,2.75) {\texttt{features.py}\\Pixels 4\,096\\HOG 1\,764};
-  \node[box, text width=2.45cm, minimum height=0.95cm] (t4) at (3.10,2.75) {\texttt{train.py}\\Séparation stricte\\M1--M4 ; final M4};
-  \node[box, text width=2.45cm, minimum height=0.95cm] (t5) at (6.20,2.75) {\texttt{evaluate.py}\\p01+p02 $\rightarrow$ p03\\métriques, figures};
+  \node[box, text width=2.65cm] (t1) at (-6.24,2.82) {\texttt{collect\_data.py}\\Collecte webcam\\Contrôles qualité};
+  \node[tealbox, text width=2.65cm] (t2) at (-3.12,2.82) {\texttt{dataset/}\\750 silhouettes\\$64\times64$ binaires};
+  \node[box, text width=2.65cm] (t3) at (0,2.82) {\texttt{features.py}\\Pixels 4\,096\\HOG 1\,764};
+  \node[box, text width=2.65cm] (t4) at (3.12,2.82) {\texttt{train.py}\\Séparation stricte\\M1--M4 ; final M4};
+  \node[box, text width=2.65cm] (t5) at (6.24,2.82) {\texttt{evaluate.py}\\p01+p02 $\rightarrow$ p03\\Métriques, figures};
 
   \draw[arrow] (t1) -- (t2);
   \draw[arrow] (t2) -- (t3);
   \draw[arrow] (t3) -- (t4);
   \draw[arrow] (t4) -- (t5);
 
-  % Groupe temps réel
-  \fill[eniadteal!5, rounded corners=3pt] (-7.45,-0.82) rectangle (7.45,0.84);
-  \node[anchor=north west, font=\scriptsize\sffamily\bfseries, text=eniadteal!80!black] at (-7.35,0.80) {Chaîne temps réel (traitement par image)};
+  \fill[eniadteal!5, rounded corners=3pt] (-7.7,-1.35) rectangle (7.7,0.92);
+  \node[anchor=north west, font=\scriptsize\sffamily\bfseries, text=eniadteal!80!black] at (-7.55,0.87) {Chaîne temps réel (traitement par image)};
 
-  \node[box, text width=3.25cm, minimum height=0.95cm] (b1) at (-5.70,-0.10) {Webcam $640\times480$\\ROI $300\times300$};
-  \node[box, text width=3.25cm, minimum height=0.95cm] (b2) at (-1.80,-0.10) {\texttt{preprocessing.py}\\Segmentation, coupe\\Silhouette $64\times64$};
-  \node[accentbox, text width=3.25cm, minimum height=0.95cm] (b3) at (2.10,-0.10) {\texttt{app.py}\\HOG + SVM final M4\\Stabilisation 5/3};
-  \node[tealbox, text width=3.25cm, minimum height=0.95cm] (b4) at (6.00,-0.10) {Tableau de bord\\Commandes uniques\\Captures \texttt{s}};
+  \node[box, text width=3.15cm] (b1) at (-5.78,-0.27) {Webcam $640\times480$\\ROI $300\times300$};
+  \node[box, text width=3.15cm] (b2) at (-1.93,-0.27) {\texttt{preprocessing.py}\\Segmentation, coupe\\Silhouette $64\times64$};
+  \node[accentbox, text width=3.15cm] (b3) at (1.93,-0.27) {\texttt{app.py}\\HOG + SVM final M4\\Stabilisation 5/3};
+  \node[tealbox, text width=3.15cm] (b4) at (5.78,-0.27) {Tableau de bord\\Commandes uniques\\Captures \texttt{s}};
 
   \draw[arrow] (b1) -- (b2);
   \draw[arrow] (b2) -- (b3);
   \draw[arrow] (b3) -- (b4);
-  \node[font=\scriptsize, text=muted, above=2pt] at (4.05,0.10) {geste confirmé};
+  \node[font=\tiny, text=muted] at (3.855,0.68) {geste confirmé};
 
-  % Lien modèle entraîné -> application
-  \draw[dashedarrow] (3.10,2.15) -- node[right, font=\scriptsize, text=muted, align=left] {\texttt{final\_model.joblib}\\et \texttt{.json}} (2.45,0.55);
+  \draw[dashedarrow] (t4.south) -- (b3.north);
+  \node[anchor=west, font=\scriptsize, text=muted, align=left] at (3.30,1.43) {\texttt{final\_model.joblib}\\et \texttt{.json}};
 \end{tikzpicture}}
 \caption{Architecture logique du projet : chaîne hors ligne de collecte, de caractérisation, d'entraînement et d'évaluation, et chaîne temps réel d'acquisition, de segmentation, de reconnaissance et d'affichage. Tous les modules lisent leurs paramètres dans \file{config.py}.}
 \label{fig:architecture}
@@ -87,7 +90,8 @@ Module & Responsabilité principale & Dépend de \\
 \file{train.py} & Séparation par participant, entraînement M1--M4, métadonnées, copie du modèle final, chargement vérifié, prédiction partagée & \file{features.py}, scikit-learn, joblib \\
 \file{evaluate.py} & Contrôle du protocole, évaluation comparée, chronométrage, confusion, figures, erreurs, synthèse & \file{train.py}, \file{features.py}, scikit-learn, Matplotlib \\
 \file{app.py} & Stabilisation, commandes, moteur de reconnaissance, FPS, tableau de bord, captures & \file{preprocessing.py}, \file{train.py}, \file{ui.py} \\
-\file{tests/} & 130 tests unitaires (pytest) couvrant les modules précédents & tous les modules \\
+\file{tracking/} & Suivi optionnel découplé Comet ML et Opik, métadonnées, assainissement des données & \file{config.py}, SDK optionnels \\
+\file{tests/} & 180 tests automatisés (pytest) couvrant les modules précédents, le suivi et l'application & tous les modules \\
 \bottomrule
 \end{tabularx}
 \end{table}
@@ -136,7 +140,7 @@ Le tableau~\ref{tab:config_params} récapitule les paramètres principaux réell
 
 \section{Environnement d'exécution et choix technologiques}
 
-Toutes les exécutions dont sont issus les résultats de ce rapport ont été réalisées sur la même machine Windows 10, avec Python 3.11.8 (tableau~\ref{tab:environment}). Les versions des bibliothèques sont épinglées dans \file{requirements.txt}. OpenCV fournit l'acquisition, les opérations d'image, la morphologie, les contours, la transformée de distance et l'affichage ; NumPy assure les calculs vectoriels et le stockage \texttt{.npy} ; scikit-image fournit le descripteur HOG ; scikit-learn fournit k-NN, SVM et les métriques ; joblib sauvegarde les modèles ; Matplotlib produit les figures d'évaluation. Aucune bibliothèque d'apprentissage profond n'est requise.
+Toutes les exécutions dont sont issus les résultats de ce rapport ont été réalisées sur la même machine Windows 10, avec Python 3.11.8 (tableau~\ref{tab:environment}). Les versions des dépendances sont épinglées dans \file{poetry.lock} à partir de \file{pyproject.toml} ; \file{requirements.txt} est conservé comme trace historique. OpenCV fournit l'acquisition, les opérations d'image, la morphologie, les contours, la transformée de distance et l'affichage ; NumPy assure les calculs vectoriels et le stockage \texttt{.npy} ; scikit-image fournit le descripteur HOG ; scikit-learn fournit k-NN, SVM et les métriques ; joblib sauvegarde les modèles ; Matplotlib produit les figures d'évaluation. Aucune bibliothèque d'apprentissage profond n'est requise.
 
 \input{tables/environment}
 

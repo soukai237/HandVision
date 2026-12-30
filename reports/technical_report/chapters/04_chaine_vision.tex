@@ -11,27 +11,27 @@ La figure~\ref{fig:pipeline_diagram} présente l'enchaînement des opérations p
 \begin{figure}[H]
 \centering
 \resizebox{\textwidth}{!}{%
-\begin{tikzpicture}[font=\scriptsize]
-  % Colonnes
-  \def\cA{-5.25}
-  \def\cB{-1.75}
-  \def\cC{1.75}
-  \def\cD{5.25}
-  % Ligne 1 (gauche -> droite)
-  \node[box, text width=2.95cm, minimum height=1.02cm] (a1) at (\cA,3.10) {Frame webcam\\BGR $640\times480$};
-  \node[box, text width=2.95cm, minimum height=1.02cm] (a2) at (\cB,3.10) {ROI $300\times300$\\slicing NumPy};
-  \node[box, text width=2.95cm, minimum height=1.02cm] (a3) at (\cC,3.10) {Niveaux de gris\\flou gaussien $5\times5$};
-  \node[box, text width=2.95cm, minimum height=1.02cm] (a4) at (\cD,3.10) {Différence absolue\\$|I-B|$ avec fond calibré};
-  % Ligne 2 (droite -> gauche)
-  \node[box, text width=2.95cm, minimum height=1.02cm] (b4) at (\cD,1.10) {Seuillage binaire\\$D>30\Rightarrow 255$};
-  \node[box, text width=2.95cm, minimum height=1.02cm] (b3) at (\cC,1.10) {Ouverture\\noyau $3\times3$};
-  \node[box, text width=2.95cm, minimum height=1.02cm] (b2) at (\cB,1.10) {Fermeture\\noyau $3\times3$};
-  \node[box, text width=2.95cm, minimum height=1.02cm] (b1) at (\cA,1.10) {Plus grand contour\\aire $\ge 1\,000$ px};
-  % Ligne 3 (gauche -> droite)
-  \node[box, text width=2.95cm, minimum height=1.02cm] (c1) at (\cA,-0.90) {Coupe de l'avant-bras\\$1{,}4\,R$ si un seul contact};
-  \node[box, text width=2.95cm, minimum height=1.02cm] (c2) at (\cB,-0.90) {Ré-extraction\\du plus grand contour};
-  \node[box, text width=2.95cm, minimum height=1.02cm] (c3) at (\cC,-0.90) {Normalisation\\$64\times64$ centrée};
-  \node[accentbox, text width=2.95cm, minimum height=1.02cm] (c4) at (\cD,-0.90) {Silhouette binaire\\pixels 4\,096 / HOG 1\,764};
+\begin{tikzpicture}[x=1cm,y=1cm,font=\scriptsize,
+  box/.style={draw=eniadblue!75, fill=eniadblue!4, rounded corners=2pt, align=center, font=\scriptsize\sffamily, inner sep=4pt, minimum height=1.15cm},
+  accentbox/.style={draw=eniadorange!85!black, fill=eniadorange!10, rounded corners=2pt, align=center, font=\scriptsize\sffamily\bfseries, inner sep=4pt, minimum height=1.15cm},
+  arrow/.style={-latex, draw=muted!80!black, line width=0.8pt}
+]
+  \def\cA{-5.7}
+  \def\cB{-1.9}
+  \def\cC{1.9}
+  \def\cD{5.7}
+  \node[box, text width=2.95cm] (a1) at (\cA,3.15) {Frame webcam\\BGR $640\times480$};
+  \node[box, text width=2.95cm] (a2) at (\cB,3.15) {ROI $300\times300$\\slicing NumPy};
+  \node[box, text width=2.95cm] (a3) at (\cC,3.15) {Niveaux de gris\\flou gaussien $5\times5$};
+  \node[box, text width=2.95cm] (a4) at (\cD,3.15) {Différence absolue\\$|I-B|$ avec fond calibré};
+  \node[box, text width=2.95cm] (b4) at (\cD,1.10) {Seuillage binaire\\$D>30\Rightarrow 255$};
+  \node[box, text width=2.95cm] (b3) at (\cC,1.10) {Ouverture\\noyau $3\times3$};
+  \node[box, text width=2.95cm] (b2) at (\cB,1.10) {Fermeture\\noyau $3\times3$};
+  \node[box, text width=2.95cm] (b1) at (\cA,1.10) {Plus grand contour\\aire $\ge 1\,000$ px};
+  \node[box, text width=2.95cm] (c1) at (\cA,-1.00) {Coupe de l'avant-bras\\$1{,}4\,R$ si un seul contact};
+  \node[box, text width=2.95cm] (c2) at (\cB,-1.00) {Ré-extraction\\du plus grand contour};
+  \node[box, text width=2.95cm] (c3) at (\cC,-1.00) {Normalisation\\$64\times64$ centrée};
+  \node[accentbox, text width=2.95cm] (c4) at (\cD,-1.00) {Silhouette binaire\\pixels 4\,096\\HOG 1\,764};
 
   \draw[arrow] (a1) -- (a2);
   \draw[arrow] (a2) -- (a3);
@@ -45,7 +45,7 @@ La figure~\ref{fig:pipeline_diagram} présente l'enchaînement des opérations p
   \draw[arrow] (c2) -- (c3);
   \draw[arrow] (c3) -- (c4);
 
-  \node[font=\scriptsize, text=muted, align=center, text width=15cm] at (0,-1.85) {Si aucun contour suffisant : \texttt{hand\_detected = False}, \texttt{silhouette = None}. Contrôles de collecte : aire, remplissage $[0{,}03\,;\,0{,}90]$, marge de bord $2$ px, rapport de contact $[0{,}5\,;\,2{,}2]$.};
+  \node[font=\scriptsize, text=muted, align=center, text width=15cm, inner sep=0pt] at (0,-2.55) {Si aucun contour suffisant : \texttt{hand\_detected = False}, \texttt{silhouette = None}.\\Contrôles de collecte : aire, remplissage $[0{,}03\,;\,0{,}90]$, marge de bord $2$ px,\\rapport de contact $[0{,}5\,;\,2{,}2]$.};
 \end{tikzpicture}}
 \caption{Chaîne de segmentation et de normalisation appliquée à chaque ROI. Les flèches indiquent l'ordre effectif des opérations dans \file{preprocessing.py}.}
 \label{fig:pipeline_diagram}

@@ -1,58 +1,99 @@
-% Annexe B — Commandes de reproduction
 \chapter{Commandes de reproduction}
 \label{app:commandes}
 
-Toutes les commandes de cette annexe s'exécutent depuis la racine du projet, sauf indication contraire. Sous Windows, l'environnement virtuel s'active avec \texttt{.venv\textbackslash\allowbreak Scripts\textbackslash\allowbreak Activate.ps1} ; sous Linux ou macOS, remplacer par \texttt{source .venv/bin/activate} et \texttt{python} par \texttt{python3} si nécessaire.
+Toutes les commandes de cette annexe s'exécutent depuis la racine du projet, sauf indication contraire. Le gestionnaire officiel des dépendances est \textbf{Poetry} (version 2.5.3 lors de la validation) avec Python 3.11 (version 3.11.8 validée) : la configuration est centralisée dans \file{pyproject.toml} et les versions sont verrouillées dans \file{poetry.lock}. Le fichier \file{requirements.txt} est conservé comme trace historique et ne constitue plus la source d'installation de référence.
 
-\section{Installation de l'environnement Python}
+\section{Installation de l'environnement Python avec Poetry}
+
+Prérequis : Python 3.11.x et Poetry 2.5.3. Sous Windows PowerShell, depuis la racine du projet :
 
 \begin{lstlisting}[language=bash, numbers=none]
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip
-pip install -r requirements.txt
+poetry --version
+poetry check
+poetry check --lock
+poetry install --no-interaction
+poetry env info
+poetry run python --version
 \end{lstlisting}
 
-Les versions utilisées lors de la vérification sont détaillées au tableau~\ref{tab:environment} (Python 3.11.8, OpenCV 5.1.0, NumPy 2.4.6, scikit-image 0.26.0, scikit-learn 1.9.1, Matplotlib 3.11.2, joblib 1.6.0, pytest 9.2.0).
+\file{pyproject.toml} déclare les dépendances principales (OpenCV, NumPy, scikit-image, scikit-learn, Matplotlib, joblib) et un groupe de développement comprenant pytest, pytest-cov, pytest-mock, Ruff, Poethepoet, python-dotenv, Comet ML, Opik et python-docx. Si plusieurs versions de Python sont installées, fixer l'interpréteur avec \texttt{poetry env use 3.11} puis relancer \texttt{poetry install --no-interaction}. Sous Linux, installer au préalable les bibliothèques système requises par OpenCV (\texttt{libgl1} et \texttt{libglib2.0-0}) ; la CI GitHub Actions effectue cette étape automatiquement. L'activation manuelle du virtualenv reste possible avec \texttt{poetry shell} ou en appelant directement \texttt{poetry run}.
+
+\section{Tâches Poethepoet, qualité et tests}
+
+Les tâches récurrentes sont déclarées dans \file{pyproject.toml} et exécutées par Poethepoet :
+
+\begin{lstlisting}[language=bash, numbers=none]
+poetry run poe --help
+poetry run poe lint
+poetry run poe format-check
+poetry run poe test
+poetry run poe test-all
+poetry run poe coverage
+poetry run poe coverage-html
+poetry run poe check
+poetry run poe test-webcam
+\end{lstlisting}
+
+\begin{itemize}
+  \item \texttt{poe lint} exécute \texttt{ruff check .} et \texttt{poe format-check} vérifie le formatage avec Ruff 0.17.8 (cible Python 3.11, longueur de ligne 120, règles E, F, I, UP, B et SIM).
+  \item \texttt{poe test} lance la suite pytest complète : 180 tests collectés, avec 179 tests réussis et 1 test ignoré lors de la validation finale (le protocole webcam manuel optionnel). Les tests sont répartis dans les dossiers \file{tests/unit}, \file{tests/integration}, \file{tests/models}, \file{tests/functional}, \file{tests/performance}, \file{tests/acceptance} et \file{tests/webcam}, avec une fixture commune qui désactive le suivi externe et des faux SDK pour Comet ML et Opik.
+  \item \texttt{poe test-all} enchaîne les tests unitaires, d'intégration, de modèles, fonctionnels, de performance et d'acceptation. \texttt{poe test-webcam} exécute le test matériel optionnel : sous PowerShell, définir \texttt{\$env:HAND\_GESTURE\_RUN\_WEBCAM="1"} avant l'appel pour l'activer.
+  \item \texttt{poe coverage} affiche la couverture dans le terminal ; \texttt{poe coverage-html} produit en plus \file{htmlcov/} et \file{coverage.xml}. Lors de la validation finale, la couverture globale atteint 88\,\% (2\,995 instructions, 355 manquées).
+  \item \texttt{poe check} enchaîne le lint, le contrôle de formatage et les tests unitaires, d'intégration et de modèles (153 tests réussis lors de la validation finale) ; c'est le contrôle rapide recommandé avant un commit.
+\end{itemize}
 
 \section{Vérification du dataset et chaîne hors ligne}
 
 \begin{lstlisting}[language=bash, numbers=none]
-python collect_data.py --check
-python features.py
-python train.py
-python evaluate.py
+poetry run python collect_data.py --check
+poetry run python features.py
+poetry run poe train
+poetry run poe evaluate
 \end{lstlisting}
 
 \begin{itemize}
   \item \texttt{collect\_data.py --check} vérifie les 750 silhouettes sans ouvrir la caméra ; le résultat attendu sur l'état final est \texttt{CONFORME (0 erreur(s), 0 avertissement(s))}.
   \item \texttt{features.py} reconstruit les matrices \texttt{.npy}, le fichier \texttt{feature\_metadata.json} et les cinq visualisations HOG. L'option \texttt{--skip-viz} omet les visualisations.
-  \item \texttt{train.py} recharge le cache de caractéristiques si l'empreinte SHA-256 du dataset correspond, sinon le reconstruit, puis entraîne M1 à M4 et met à jour le modèle final M4. L'option \texttt{--rebuild-features} force la reconstruction des caractéristiques.
-  \item \texttt{evaluate.py} évalue les quatre modèles sur le participant 03 et régénère les 30 livrables d'évaluation (métriques, rapports, matrices de confusion, figures et planches d'erreurs).
+  \item \texttt{train.py} (tâche \texttt{poe train}) recharge le cache de caractéristiques si l'empreinte SHA-256 du dataset correspond, sinon le reconstruit, puis entraîne M1 à M4 et met à jour le modèle final M4. L'option \texttt{--rebuild-features} force la reconstruction des caractéristiques.
+  \item \texttt{evaluate.py} (tâche \texttt{poe evaluate}) évalue les quatre modèles sur le participant 03 et régénère les 30 livrables d'évaluation (métriques, rapports, matrices de confusion, figures et planches d'erreurs).
 \end{itemize}
 
-\section{Tests unitaires et application temps réel}
+\section{Suivi optionnel Comet ML et Opik}
+
+Le suivi d'expériences est entièrement optionnel et découplé dans le package \file{tracking/}. Pour préparer une configuration locale, copier le modèle sans secret puis adapter les variables si nécessaire :
 
 \begin{lstlisting}[language=bash, numbers=none]
-python -m pytest -q
-python app.py
-python app.py --camera 1
-python app.py --model models\M4_hog_svm.joblib --metadata models\M4_hog_svm.json
+Copy-Item .env.example .env
 \end{lstlisting}
 
-La suite complète compte 130 tests et s'exécute en environ 28~s sur la machine de vérification. L'application nécessite une webcam ; les touches sont \texttt{b} (calibrer l'arrière-plan, main retirée de la ROI), \texttt{s} (enregistrer une capture du tableau de bord dans \file{screenshots/}) et \texttt{q} ou Échap (quitter). Pour collecter de nouvelles données avec webcam et participants :
+Par défaut, \texttt{COMET\_DISABLED=true} et \texttt{OPIK\_DISABLED=true} : aucun appel réseau n'est effectué et le pipeline scientifique fonctionne sans clé API. Pour activer Comet ML ou Opik, renseigner les clés et passer le drapeau correspondant à \texttt{false} dans \file{.env}, sans jamais versionner ce fichier ni y écrire de secret. Comet ML peut fonctionner hors ligne avec \texttt{COMET\_OFFLINE=true} et un dossier dédié \texttt{COMET\_OFFLINE\_DIRECTORY}. Les imports Comet ML et Opik sont paresseux, les erreurs de suivi sont absorbées afin de ne jamais interrompre la chaîne de vision, et le traçage Opik temps réel s'appuie sur une file bornée traitée par un thread daemon non bloquant. Les tests utilisent des faux SDK et désactivent systématiquement le suivi externe.
+
+\section{Application temps réel et collecte}
 
 \begin{lstlisting}[language=bash, numbers=none]
-python collect_data.py
-python collect_data.py --participant participant_01 --gesture open_hand --session s01
+poetry run poe app
+poetry run python app.py --camera 1
+poetry run python app.py --model models\M4_hog_svm.joblib `
+    --metadata models\M4_hog_svm.json
+poetry run python collect_data.py
+poetry run python collect_data.py --participant participant_01 `
+    --gesture open_hand --session s01
 \end{lstlisting}
+
+L'application nécessite une webcam ; les touches sont \texttt{b} (calibrer l'arrière-plan, main retirée de la ROI), \texttt{s} (enregistrer une capture du tableau de bord dans \file{screenshots/}) et \texttt{q} ou Échap (quitter). La collecte interactive contrôle la qualité de chaque segmentation avant enregistrement.
+
+\section{Intégration continue et dépôt Git}
+
+Le workflow \file{.github/workflows/ci.yml} s'exécute sur chaque \emph{push} vers \texttt{main} ou \texttt{master}, sur chaque \emph{pull request} et manuellement via \texttt{workflow\_dispatch}. Il comprend onze étapes sur Ubuntu avec Python 3.11 : installation des bibliothèques système d'OpenCV, installation de Poetry 2.5.3, vérification du \file{poetry.lock}, installation des dépendances, contrôle de l'environnement, lint et formatage Ruff, tests unitaires, d'intégration, fonctionnels et de modèles avec couverture, puis publication de \file{coverage.xml} comme artefact. Les variables d'environnement de la CI désactivent Comet ML et Opik, la webcam et le backend graphique Matplotlib ; aucun secret n'est requis.
+
+Le dépôt Git public est disponible à l'adresse \url{https://github.com/soukai237/HandVision.git} (branche \texttt{main}). Le dataset d'images et les modèles binaires (\file{.joblib}) sont exclus du versionnement par \file{.gitignore} ; les métadonnées JSON, les résultats d'évaluation et les captures sont suivis. Le dataset et les modèles restent présents dans l'environnement local de reproduction.
 
 \section{Génération des figures du rapport et compilation LaTeX}
 
 Depuis la racine du projet, régénérer d'abord les figures du rapport à partir des données réelles, puis compiler depuis le dossier du rapport :
 
 \begin{lstlisting}[language=bash, numbers=none]
-python reports\technical_report\tools\generate_figures.py
+poetry run python reports\technical_report\tools\generate_figures.py
 cd reports\technical_report
 pdflatex main.tex
 bibtex main

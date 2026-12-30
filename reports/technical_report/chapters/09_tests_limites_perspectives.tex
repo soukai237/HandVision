@@ -9,7 +9,7 @@ Ce chapitre présente la validation automatisée du code, discute les limites du
 
 \subsection{Organisation et résultat de la suite}
 
-La suite de tests est écrite avec \texttt{pytest} et organisée en sept fichiers thématiques accompagnés d'un \file{conftest.py} commun. Elle totalise 130 tests. Lors de la vérification finale du 21 décembre 2026, la commande \texttt{python -m pytest -q} a produit le résultat réel suivant : \texttt{130 passed in 27.67s}, sans échec ni test ignoré. Le tableau~\ref{tab:test_suite} répartit les tests par fichier et résume les principaux contrôles exercés.
+La suite de tests est écrite avec \texttt{pytest} et organisée en sous-dossiers thématiques (\file{tests/unit}, \file{tests/integration}, \file{tests/models}, \file{tests/functional}, \file{tests/performance}, \file{tests/acceptance} et \file{tests/webcam}) accompagnés d'un \file{conftest.py} commun et de faux SDK dans \file{tests/tracking\_fakes.py}. Elle totalise 180 tests. Lors de la validation finale, la commande \texttt{poetry run poe test} a produit 179 tests réussis et 1 test ignoré (protocole webcam manuel optionnel), sans échec ; la mesure de couverture (\texttt{poetry run poe coverage}) atteint 88\,\% (2\,995 instructions, 355 manquées) pour une exécution de 51,61~s. Le tableau~\ref{tab:test_suite} répartit les tests par catégorie et résume les principaux contrôles exercés.
 
 \input{tables/test_suite}
 
@@ -23,6 +23,8 @@ Les tests couvrent l'ensemble des modules exécutables du projet :
   \item \textbf{Application temps réel (22 tests).} Stabilisation sur cinq prédictions avec seuil de trois voix, déclenchement unique d'une commande et réarmement, absence de main sans appel au classifieur, mesure de FPS, panneaux de statut et de commandes, tableau de bord $1300 \times 660$ et interface en ligne de commande.
   \item \textbf{Collecte (36 tests).} Nommage des sessions, calcul d'IoU et refus des quasi-doublons, refus des segmentations invalides, reprise d'une collecte, validation complète du dataset, réponses aux invites interactives et interface en ligne de commande.
   \item \textbf{Interface et sauvegarde (4 tests).} Translittération ASCII des libellés, rendu des panneaux texte et enregistrement d'une capture PNG sous un nom unique.
+  \item \textbf{Configuration et suivi optionnel (36 tests).} Constantes de configuration, lecture des variables d'environnement, modes Comet ML et Opik, assainissement des données, métadonnées d'environnement et d'entraînement, absence d'erreur sans SDK ou sans clé, chargement paresseux, file asynchrone bornée et faux SDK.
+  \item \textbf{Modèles réels, performance, acceptation et webcam (14 tests).} Cohérence des quatre modèles entraînés et du modèle final en lecture seule, benchmarks informatifs, parcours de bout en bout et protocole webcam manuel optionnel.
 \end{itemize}
 
 \subsection{Validation du dataset et des artefacts}
@@ -31,7 +33,7 @@ La commande \texttt{python collect\_data.py --check} confirme l'état final du d
 
 \subsection{Portée et limites des tests}
 
-Les 130 tests valident la logique logicielle : calculs d'image, contrôles de protocole, structure des artefacts, règles de stabilisation et de commande, gestion des erreurs. Ils ne constituent pas une validation physique ou ergonomique du système. Aucun journal systématique de tests physiques avec plusieurs utilisateurs, plusieurs distances ou plusieurs éclairages n'a été trouvé dans les artefacts du projet. De plus, la qualité de la reconnaissance en conditions réelles n'est mesurée que sur les 250 images du participant de test réservé ; les 27,67~s de la suite concernent le temps d'exécution des tests, pas une performance de reconnaissance. Ces distinctions limitent la portée des garanties apportées par les tests.
+Les 180 tests valident la logique logicielle : calculs d'image, contrôles de protocole, structure des artefacts, règles de stabilisation et de commande, gestion des erreurs et découplage du suivi optionnel. Ils ne constituent pas une validation physique ou ergonomique du système. Aucun journal systématique de tests physiques avec plusieurs utilisateurs, plusieurs distances ou plusieurs éclairages n'a été trouvé dans les artefacts du projet. De plus, la qualité de la reconnaissance en conditions réelles n'est mesurée que sur les 250 images du participant de test réservé ; le temps d'exécution de la suite (51,61~s avec couverture) concerne les tests, pas une performance de reconnaissance. Ces distinctions limitent la portée des garanties apportées par les tests.
 
 \section{Limites du système}
 \label{sec:limites}
@@ -62,7 +64,7 @@ La confirmation d'un geste exige cinq prédictions consécutives, soit un délai
 
 \subsection{Limites documentaires}
 
-Certains documents historiques du projet sont en retard par rapport à l'état vérifié : le README racine présente encore le dataset, les modèles et les résultats comme « à produire », mentionne Windows 11 et un plafond de remplissage de $85\,\%$ au lieu de $90\,\%$ ; \file{dataset/README.md} et \file{dataset/duplicates_report.csv} ne correspondent plus au dataset final ; la section finale de \file{results/metrics/evaluation_summary.md} comporte des champs non renseignés ; les anciens rapports \file{rapport_technique.md} et \file{rapport_technique.docx} contiennent des états dépassés. Ce rapport s'appuie exclusivement sur l'état vérifié du code, des données et des résultats, et les écarts sont inventoriés dans \file{AUDIT_PROJET.md}. Le tableau~\ref{tab:limits_perspectives} synthétise les limites principales et les perspectives associées.
+Le README racine et la documentation de développement ont été mis à jour pour refléter l'état industrialisé du projet. Certains documents historiques restent néanmoins en retard par rapport à l'état vérifié : \file{dataset/README.md} et \file{dataset/duplicates_report.csv} ne correspondent plus au dataset final ; la section finale de \file{results/metrics/evaluation_summary.md} comporte des champs non renseignés ; les anciens rapports \file{rapport_technique.md} et \file{rapport_technique.docx} contiennent des états dépassés. Ce rapport s'appuie exclusivement sur l'état vérifié du code, des données et des résultats, et les écarts sont inventoriés dans \file{AUDIT_PROJET.md}. Le tableau~\ref{tab:limits_perspectives} synthétise les limites principales et les perspectives associées.
 
 \input{tables/limits_perspectives}
 
@@ -89,8 +91,8 @@ L'application gagnerait à rendre la taille de la fenêtre de stabilisation et l
 
 \subsection{Consolider l'ingénierie et la documentation}
 
-Enfin, l'intégration continue (exécution automatique des 130 tests et mesure de la couverture), les tests matériels automatisés lorsque la webcam est disponible, la mise à jour des documents historiques et la suppression des fichiers obsolètes amélioreraient la maintenabilité. Le présent rapport et son outil de génération de figures constituent une base reproductible ; les champs signalés comme manquants sur la page de couverture et listés en annexe~D devront être complétés avant le dépôt officiel.
+L'intégration continue GitHub Actions exécute désormais automatiquement le lint, le formatage, les tests et la mesure de couverture, et le dépôt Git public est disponible avec sa documentation de développement. Les perspectives restantes concernent les tests matériels automatisés lorsque la webcam est disponible, la mise à jour des documents historiques et la suppression des fichiers obsolètes. Le présent rapport et son outil de génération de figures constituent une base reproductible ; la page de couverture et les métadonnées PDF sont finalisées et détaillées en annexe~D.
 
 \section{Synthèse}
 
-Les 130 tests unitaires et le contrôle du dataset confirment la cohérence et la reproductibilité de l'implémentation. Les limites principales sont la taille et la diversité du dataset, la dépendance à un arrière-plan calibré, la confusion récurrente entre \cls{thumbs_up} et \cls{fist}, l'absence de validation croisée et l'absence de journal de tests physiques. Ces limites n'invalident pas les résultats obtenus dans leur cadre expérimental ; elles en circonscrivent la portée et tracent des perspectives claires pour passer d'un prototype de mini-projet à un système plus robuste.
+Les 180 tests automatisés, la couverture de 88\,\% et le contrôle du dataset confirment la cohérence et la reproductibilité de l'implémentation. Les limites principales sont la taille et la diversité du dataset, la dépendance à un arrière-plan calibré, la confusion récurrente entre \cls{thumbs_up} et \cls{fist}, l'absence de validation croisée et l'absence de journal de tests physiques. Ces limites n'invalident pas les résultats obtenus dans leur cadre expérimental ; elles en circonscrivent la portée et tracent des perspectives claires pour passer d'un prototype de mini-projet à un système plus robuste.
