@@ -1,0 +1,37 @@
+% Page d'accès au dépôt, au dataset privé et aux modèles binaires
+\clearpage
+\chapter*{Accès au code et aux données}
+\addcontentsline{toc}{chapter}{Accès au code et aux données}
+
+Le code source, les tests, la configuration Poetry et le rapport technique sont disponibles dans le dépôt Git public. Le dataset réel (750 silhouettes) et les modèles binaires entraînés en sont exclus et regroupés dans un dossier Google Drive privé, à récupérer avant l'exécution complète de la chaîne.
+
+\section*{Ressources}
+
+\begin{tcolorbox}[colback=lightgray, colframe=rulegray, boxrule=0.5pt, arc=1.5pt,
+  left=8pt, right=8pt, top=6pt, bottom=6pt]
+  \textbf{Dépôt Git public — code source, tests et rapport}\par
+  \small\url{https://github.com/soukai237/HandVision}\par
+  \medskip
+  \textbf{Accès privé — dataset et modèles binaires sauvegardés}\par
+  \small\url{https://drive.google.com/drive/folders/1bskVTG1Yf-TpL1r-KIEgn3hwl36wTfHp?usp=sharing}
+\end{tcolorbox}
+
+\section*{Procédure d'intégration}
+
+\begin{enumerate}
+  \item \textbf{Télécharger et copier les ressources.} Depuis le dossier Google Drive, copier le dossier \file{dataset/} à la racine du projet (750 images PNG réparties dans \file{participant_01/} à \file{participant_03/} et les cinq classes de gestes) ainsi que les cinq fichiers \file{models/*.joblib} dans le dossier \file{models/}. Les métadonnées \file{models/*.json} et \file{dataset/README.md} sont déjà présents dans le dépôt Git et ne sont pas à dupliquer depuis le Drive.
+  \item \textbf{Installer l'environnement.} Depuis la racine du projet, installer les dépendances si nécessaire, puis vérifier le dataset et les modèles avec les commandes suivantes :
+\end{enumerate}
+
+\begin{lstlisting}[language=bash, numbers=none]
+poetry install --no-interaction
+poetry run python collect_data.py --check
+poetry run poe test-models
+\end{lstlisting}
+
+\begin{tcolorbox}[colback=eniadblue!4, colframe=eniadblue!40, boxrule=0.5pt, arc=1.5pt,
+  left=8pt, right=8pt, top=5pt, bottom=5pt]
+  \textbf{Résultats attendus :} \texttt{CONFORME (0 erreur(s), 0 avertissement(s))} pour les 750 images PNG, puis \textbf{9 tests réussis} pour \file{poe test-models} (les tests sont ignorés proprement si les fichiers \file{.joblib} sont absents).
+\end{tcolorbox}
+
+Les images du dataset et les fichiers binaires \file{.joblib} ne doivent pas être republiés ; l'accès au Drive est fourni en lecture seule pour un usage académique.

@@ -22,4 +22,5 @@ empreinte SHA-256, protocole de séparation). Pour le modèle final,
 `is_final_model` vaut `true`.
 
 `participant_03` n'intervient ni dans l'entraînement ni dans le réglage des
-hyperparamètres. Voir `README.md` à la racine du projet.
+hyperparamètres. Voir `README.md` à la racine du projet et `ACCES_PRIVE_DRIVE.md`
+pour la procédure d'accès privé aux fichiers `.joblib` via Google Drive.

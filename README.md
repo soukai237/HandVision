@@ -19,7 +19,7 @@ Application de bureau capable de segmenter une main dans un flux webcam, de reco
 > - **Dataset réel** : 750 silhouettes `64 × 64` (3 participants × 5 gestes × 50 images), validation automatique `CONFORME (0 erreur, 0 avertissement)`.
 > - **Modèles entraînés** : M1 à M4 + `final_model` (copie de M4, HOG + SVM RBF), avec métadonnées JSON et protocole strict par participant.
 > - **Résultats réels** : 30 livrables d'évaluation (métriques, matrices de confusion, figures, exemples d'erreurs) ; M4 atteint **85,60 % d'accuracy** et **0,8534 de F1 macro** sur les 250 images de test de `participant_03`.
-> - **Rapport technique final** : [`reports/technical_report/main.pdf`](reports/technical_report/main.pdf) (98 pages), source de vérité scientifique.
+> - **Rapport technique final** : [`reports/technical_report/main.pdf`](reports/technical_report/main.pdf) (99 pages), source de vérité scientifique.
 > - **Industrialisation** : Poetry 2.5.3 (Python 3.11), pytest + couverture (180 tests collectés : 179 réussis, 1 test webcam ignoré par défaut ; couverture 88 %), Ruff, Poethepoet, suivi **optionnel** Comet ML / Opik, CI GitHub Actions et documentation dans [`docs/development/`](docs/development/).
 > - **Dépôt public** : <https://github.com/soukai237/HandVision> (branche `main`).
 >
@@ -123,7 +123,8 @@ visions/
 ├── .env.example               # Modèle de configuration locale sans secret (suivi désactivé)
 ├── .gitignore                 # Secrets, caches, couverture, dataset et modèles binaires exclus
 ├── requirements.txt           # Trace historique (Poetry officiel)
-└── README.md
+├── README.md
+└── ACCES_PRIVE_DRIVE.md       # Procédure d'accès privé au dataset et aux modèles (Google Drive)
 ```
 
 ### Chaîne de traitement
@@ -478,7 +479,7 @@ poetry run poe test-unit     # etc.
 | Acceptation | `tests/acceptance/` | 1 | Mini-dataset synthétique → entraînement CLI → évaluation CLI → temps réel |
 | Webcam | `tests/webcam/` | 1 | Protocole manuel optionnel, ignoré par défaut |
 
-Validation finale : **180 tests collectés, 179 réussis, 1 ignoré** (`test_manual_webcam_protocol_detects_hand_and_returns_binary_silhouette`, désactivé sans `HAND_GESTURE_RUN_WEBCAM=1`), **0 échec**, couverture **88 %** (2 995 instructions, 355 manquées). `ruff check .` affiche `All checks passed!` et `ruff format --check .` vérifie 40 fichiers sans reformatage (dont 8 fichiers Markdown). `poetry run poe check` valide 153 tests (83 unitaires + 61 intégration + 9 modèles).
+Validation finale : **180 tests collectés, 179 réussis, 1 ignoré** (`test_manual_webcam_protocol_detects_hand_and_returns_binary_silhouette`, désactivé sans `HAND_GESTURE_RUN_WEBCAM=1`), **0 échec**, couverture **88 %** (2 995 instructions, 355 manquées). `ruff check .` affiche `All checks passed!` et `ruff format --check .` vérifie 41 fichiers sans reformatage (dont 9 fichiers Markdown). `poetry run poe check` valide 153 tests (83 unitaires + 61 intégration + 9 modèles).
 
 - Les tests n'effectuent **aucun appel réseau** et ne modifient jamais `dataset/`, `models/`, `results/` ou `screenshots/`.
 - Les 130 tests historiques ont été réorganisés sans duplication ; 50 tests ont été ajoutés.
@@ -529,7 +530,7 @@ Ne jamais committer `.env` ni de clé. Documentation complète : [`docs/developm
 
 ## Rapport, captures et protocole physique
 
-- **Rapport technique final** : [`reports/technical_report/main.pdf`](reports/technical_report/main.pdf) (98 pages), compilé depuis les sources LaTeX de `reports/technical_report/` ; il constitue la source de vérité scientifique. Les anciens `reports/rapport_technique.md` et `reports/rapport_technique.docx` sont des documents historiques antérieurs.
+- **Rapport technique final** : [`reports/technical_report/main.pdf`](reports/technical_report/main.pdf) (99 pages), compilé depuis les sources LaTeX de `reports/technical_report/` ; il constitue la source de vérité scientifique. Les anciens `reports/rapport_technique.md` et `reports/rapport_technique.docx` sont des documents historiques antérieurs.
 - **Captures réelles** : `screenshots/` contient les 16 captures du pipeline, les visualisations HOG et les captures de l'application ; `results/figures/` contient les graphiques d'évaluation et les planches d'erreurs.
 - **Test webcam automatisé optionnel** : `poetry run poe test-webcam` reste ignoré par défaut ; il suit un protocole manuel en deux étapes (ROI vide, puis main ouverte) et vérifie la silhouette binaire `64 × 64` sans écrire de fichier. Voir [`TESTING.md`](docs/development/TESTING.md#5-test-webcam-optionnel-protocole-manuel).
 - **Protocole physique de référence** (détails et résultats dans le rapport) : pour chaque geste, calibrer avec `b`, présenter le geste environ 3 secondes, vérifier la commande confirmée une seule fois, retirer la main pour réarmer ; tester aussi absence de main, rotation du poignet, distance, changement d'éclairage/fond et lecture des FPS.
@@ -598,6 +599,7 @@ Ne jamais committer `.env` ni de clé. Documentation complète : [`docs/developm
 - **Dépôt Git public** : <https://github.com/soukai237/HandVision> (branche `main`).
 - **Dataset réel (privé, 750 silhouettes)** : à stocker dans un espace privé avec accord des participants ; images non versionnées.
 - **Modèles entraînés** : les fichiers binaires `models/*.joblib` ne sont pas versionnés ; les métadonnées `models/*.json` sont suivies. Partager les binaires via un lien privé si nécessaire.
+- **Accès privé (Google Drive)** : procédure, checklist et intégrité du dataset et des modèles binaires dans [`ACCES_PRIVE_DRIVE.md`](ACCES_PRIVE_DRIVE.md).
 - **Rapport technique final** : [`reports/technical_report/main.pdf`](reports/technical_report/main.pdf).
 - **Énoncé** : `Mini projet Vision.docx` (document fourni, non modifié).
 - **Validation finale** : [`docs/development/FINAL_VALIDATION.md`](docs/development/FINAL_VALIDATION.md).

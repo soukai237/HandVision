@@ -37,4 +37,5 @@ python collect_data.py --check
 
 Les images du dataset et les modèles entraînés sont ignorés par Git
 (`.gitignore`) : partagez-les via un dépôt ou un espace privé, avec l'accord
-des participants. Voir `README.md` à la racine pour le protocole de collecte.
+des participants. Voir `README.md` à la racine pour le protocole de collecte et
+`ACCES_PRIVE_DRIVE.md` pour la procédure d'accès privé via Google Drive.
