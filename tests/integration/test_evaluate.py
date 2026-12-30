@@ -1,5 +1,3 @@
-"""Tests unitaires de evaluate.py (protocole strict, métriques réelles, livrables)."""
-
 from __future__ import annotations
 
 import csv
@@ -25,7 +23,7 @@ import train
 
 @pytest.fixture(scope="module")
 def evaluation_workspace(tmp_path_factory):
-    """Mini-dataset synthétique (tmp), entraînement M1..M4 puis évaluation réelle du code."""
+
     root = tmp_path_factory.mktemp("evaluation_workspace")
     dataset = write_synthetic_dataset(root / "dataset", samples_per_class=2)
     bundle = ft.build_feature_matrices(dataset)
@@ -66,9 +64,6 @@ def _expected_artifacts() -> set[str]:
     return expected
 
 
-# ---------------------------------------------------------------------------
-# Livrables complets
-# ---------------------------------------------------------------------------
 def test_evaluate_models_writes_all_expected_artifacts(evaluation_workspace):
     output_dir: Path = evaluation_workspace["output_dir"]
     artifacts: evaluate.EvaluationArtifacts = evaluation_workspace["artifacts"]
@@ -80,9 +75,8 @@ def test_evaluate_models_writes_all_expected_artifacts(evaluation_workspace):
         path = output_dir / relative
         assert path.is_file() and path.stat().st_size > 0, relative
 
-    # toutes les figures PNG sont réellement lisibles et non vides
     image_files = sorted(output_dir.rglob("*.png"))
-    assert len(image_files) == 10  # 4 matrices + 4 planches d'erreurs + 2 graphiques comparatifs
+    assert len(image_files) == 10
     for image_path in image_files:
         image = cv2.imread(str(image_path), cv2.IMREAD_COLOR)
         assert image is not None and image.shape[0] > 50 and image.shape[1] > 50, image_path.name
@@ -99,7 +93,7 @@ def test_evaluation_metrics_match_independent_recomputation(evaluation_workspace
     test_mask = bundle.participants == config.TEST_PARTICIPANTS[0]
     y_true = bundle.y[test_mask]
     test_paths = bundle.image_paths[test_mask].tolist()
-    assert int(test_mask.sum()) == 10  # 5 gestes x 2 images pour participant_03
+    assert int(test_mask.sum()) == 10
     assert y_true.tolist() == [0, 0, 1, 1, 2, 2, 3, 3, 4, 4]
     assert all(path.startswith("participant_03/") for path in test_paths)
 
@@ -131,9 +125,8 @@ def test_evaluation_metrics_match_independent_recomputation(evaluation_workspace
         assert np.array_equal(np.asarray(metrics["confusion_matrix"]), expected_matrix)
         assert int(np.trace(expected_matrix)) / 10 == pytest.approx(metrics["accuracy"])
         assert int(expected_matrix.sum()) == 10
-        assert np.all(np.asarray(metrics["confusion_matrix"]).sum(axis=1) == 2)  # 2 images par geste
+        assert np.all(np.asarray(metrics["confusion_matrix"]).sum(axis=1) == 2)
 
-        # cohérence du rapport de classification et des métriques par classe
         report = metrics["classification_report"]
         assert set(config.CLASSES) <= set(report)
         assert report["accuracy"] == pytest.approx(metrics["accuracy"])
@@ -150,14 +143,12 @@ def test_evaluation_metrics_match_independent_recomputation(evaluation_workspace
             assert entry["precision"] == pytest.approx(expected_precision, abs=1e-12)
             assert entry["f1_score"] == pytest.approx(report[entry["class"]]["f1-score"], abs=1e-12)
 
-        # temps d'inférence : positif, fini, agrégat cohérent
         assert np.isfinite(metrics["mean_inference_time_ms"]) and metrics["mean_inference_time_ms"] > 0
         assert metrics["total_inference_time_s"] > 0
         assert metrics["mean_inference_time_ms"] == pytest.approx(
             metrics["total_inference_time_s"] / 10 * 1000.0, rel=1e-9
         )
 
-        # erreurs : cohérentes avec la matrice de confusion et les chemins réels du dataset
         misclassified = json.loads(
             (output_dir / "metrics" / f"{model_id}_misclassified.json").read_text(encoding="utf-8")
         )
@@ -181,7 +172,6 @@ def test_evaluation_metrics_match_independent_recomputation(evaluation_workspace
         assert misclassified["test_participants"] == ["participant_03"]
         assert misclassified["test_samples"] == 10
 
-        # matrice CSV : en-têtes + 5 lignes, mêmes valeurs que le JSON
         with (output_dir / "confusion_matrices" / f"{model_id}_confusion_matrix.csv").open(
             newline="", encoding="utf-8-sig"
         ) as handle:
@@ -191,7 +181,6 @@ def test_evaluation_metrics_match_independent_recomputation(evaluation_workspace
         csv_matrix = [[int(value) for value in row[1:]] for row in csv_rows[1:]]
         assert np.array_equal(np.asarray(csv_matrix), expected_matrix)
 
-        # rapport texte présent
         report_text = (output_dir / "metrics" / f"classification_report_{model_id}.txt").read_text(encoding="utf-8")
         for class_name in config.CLASSES:
             assert class_name in report_text
@@ -215,7 +204,6 @@ def test_combined_json_protocol_and_comparison_table(evaluation_workspace):
     assert list(combined["models"]) == list(config.MODEL_IDS)
     assert "generated_at" in combined
 
-    # CSV comparatif
     with (output_dir / "metrics" / "model_comparison.csv").open(newline="", encoding="utf-8-sig") as handle:
         rows = list(csv.DictReader(handle))
     assert [row["model_id"] for row in rows] == ["M1", "M2", "M3", "M4"]
@@ -229,15 +217,13 @@ def test_combined_json_protocol_and_comparison_table(evaluation_workspace):
         assert int(row["echantillons_test"]) == 10
         assert row["modele"] == metrics["name"]
 
-    # Markdown comparatif
     markdown = (output_dir / "metrics" / "model_comparison.md").read_text(encoding="utf-8")
     lines = [line for line in markdown.splitlines() if line.strip()]
-    assert len(lines) == 6  # en-tête + séparateur + 4 modèles
+    assert len(lines) == 6
     assert "| M1 |" in markdown and "| M4 (final) |" in markdown
     assert "Temps moyen (ms/image)" in markdown
     assert artifacts.summary_markdown.count("M4 (final)") >= 1
 
-    # Résumé Markdown : construit à partir des résultats réels
     summary = (output_dir / "metrics" / "evaluation_summary.md").read_text(encoding="utf-8")
     assert summary == artifacts.summary_markdown
     assert "participant_03" in summary
@@ -250,7 +236,6 @@ def test_combined_json_protocol_and_comparison_table(evaluation_workspace):
         assert f"{model_id} - {config.MODEL_SPECS[model_id]['name']}" in summary
         metrics = combined["models"][model_id]
         assert f"{metrics['accuracy']:.4f}" in summary
-    # aucune valeur inventée : les deltas publiés correspondent aux métriques JSON
     m1 = combined["models"]["M1"]
     m3 = combined["models"]["M3"]
     delta_accuracy = m3["accuracy"] - m1["accuracy"]
@@ -275,9 +260,6 @@ def test_evaluation_is_deterministic_across_two_runs(evaluation_workspace, tmp_p
         assert np.array_equal(second.results[model_id]["y_pred"], first.results[model_id]["y_pred"])
 
 
-# ---------------------------------------------------------------------------
-# Protections du protocole
-# ---------------------------------------------------------------------------
 def _copy_models(evaluation_workspace, tmp_path: Path) -> Path:
     target = tmp_path / "models_copy"
     shutil.copytree(evaluation_workspace["models_dir"], target)
@@ -344,7 +326,6 @@ def test_evaluate_models_rejects_invalid_final_model_or_arguments(evaluation_wor
             output_dir=tmp_path / "output_final",
         )
 
-    # le participant de test ne peut pas appartenir à l'entraînement
     with pytest.raises(evaluate.EvaluationError, match="participants d'entraînement"):
         evaluate.evaluate_models(
             models_dir=evaluation_workspace["models_dir"],
@@ -380,9 +361,6 @@ def test_evaluate_models_requires_test_participant_images(evaluation_workspace, 
         )
 
 
-# ---------------------------------------------------------------------------
-# Aides : sélection des erreurs, figures, libellés
-# ---------------------------------------------------------------------------
 def test_select_error_examples_prefers_varied_class_pairs():
     errors = [
         {"sample_index": 0, "image": "a", "true": "fist", "predicted": "open_hand"},
@@ -393,7 +371,6 @@ def test_select_error_examples_prefers_varied_class_pairs():
     ]
     selected = evaluate._select_error_examples(errors, max_examples=4)
     assert len(selected) == 4
-    # les trois premières erreurs alternent les paires (fist->open_hand et one_finger->two_fingers)
     assert [(item["true"], item["predicted"]) for item in selected[:2]] == [
         ("fist", "open_hand"),
         ("one_finger", "two_fingers"),
@@ -446,9 +423,6 @@ def test_comparison_helpers_labels_and_markdown(evaluation_workspace):
     assert markdown.count("(final)") == 1
 
 
-# ---------------------------------------------------------------------------
-# CLI
-# ---------------------------------------------------------------------------
 def test_evaluate_cli_error_then_success(evaluation_workspace, tmp_path, capsys):
     absent = tmp_path / "absent"
     exit_code = evaluate.main(

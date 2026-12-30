@@ -1,5 +1,3 @@
-"""Tests unitaires d'Opik : traçage réel, erreurs absorbées et temps réel non bloquant."""
-
 from __future__ import annotations
 
 import json
@@ -86,7 +84,7 @@ def test_client_initialization_uses_settings_and_reset_shuts_down(fake_opik):
 
     fresh = opik_tracker.get_tracker()
     assert fresh is not tracker
-    assert fresh.active is False  # initialisation paresseuse
+    assert fresh.active is False
 
 
 def test_client_initialization_failure_is_absorbed(fake_opik):
@@ -208,7 +206,7 @@ def test_real_vision_operations_are_traced_without_raw_images(fake_opik):
     prediction = train.predict_gesture(
         FakePixelsEstimator(), metadata, synthetic_silhouette(4), expected_class="thumbs_up"
     )
-    assert prediction == "fist"  # expected_class ne modifie jamais la prédiction
+    assert prediction == "fist"
 
     client = _active_client(fake_opik)
     assert [trace.name for trace in client.traces] == [
@@ -290,7 +288,6 @@ def test_evaluation_of_one_model_groups_predictions_into_one_trace(fake_opik):
         ["a.png", "b.png"],
     )
     assert result["accuracy"] == 1.0
-    # Les cinq classes sont prises en compte dans la moyenne macro : 1/5.
     assert result["macro_f1"] == pytest.approx(0.2)
     assert result["mean_inference_time_ms"] >= 0.0
 

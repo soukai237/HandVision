@@ -1,16 +1,3 @@
-"""Extraction des caractéristiques des silhouettes normalisées 64 x 64.
-
-Deux représentations classiques sont construites sur exactement les mêmes
-images, dans le même ordre :
-
-* pixels bruts : vecteur de 4 096 valeurs normalisées entre 0 et 1 ;
-* HOG (scikit-image) : 9 orientations, cellules 8 x 8, blocs 2 x 2 cellules,
-  normalisation L2-Hys, soit 1 764 caractéristiques.
-
-Le module construit et sauvegarde ``X_pixels``, ``X_hog``, ``y`` et le vecteur
-des participants, et génère les visualisations HOG des cinq gestes.
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -27,12 +14,12 @@ import cv2
 import matplotlib
 
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-import numpy as np  # noqa: E402
-from skimage.feature import hog  # noqa: E402
+import matplotlib.pyplot as plt
+import numpy as np
+from skimage.feature import hog
 
-import config  # noqa: E402
-from tracking import opik_tracker  # noqa: E402
+import config
+from tracking import opik_tracker
 
 
 def _feature_vector_trace_metadata(silhouette: object, feature_type: str, **kwargs: object) -> dict[str, object]:
@@ -58,7 +45,7 @@ def _build_feature_matrices_trace_metadata(*args: object, **kwargs: object) -> d
     classes = args[1] if len(args) > 1 else kwargs.get("classes", config.CLASSES)
     return {
         "dataset": Path(dataset_dir).name,
-        "classes": list(classes),  # type: ignore[arg-type]
+        "classes": list(classes),
         "feature_types": ["pixels", "hog"],
         "image_size": config.IMAGE_SIZE,
     }
@@ -66,22 +53,20 @@ def _build_feature_matrices_trace_metadata(*args: object, **kwargs: object) -> d
 
 def _build_feature_matrices_trace_output(result: object, *args: object, **kwargs: object) -> dict[str, object]:
     return {
-        "num_samples": int(result.y.shape[0]),  # type: ignore[attr-defined]
-        "num_participants": int(len(set(result.participants.tolist()))),  # type: ignore[attr-defined]
-        "x_pixels_shape": list(result.X_pixels.shape),  # type: ignore[attr-defined]
-        "x_hog_shape": list(result.X_hog.shape),  # type: ignore[attr-defined]
-        "dataset_fingerprint": result.dataset_fingerprint,  # type: ignore[attr-defined]
+        "num_samples": int(result.y.shape[0]),
+        "num_participants": int(len(set(result.participants.tolist()))),
+        "x_pixels_shape": list(result.X_pixels.shape),
+        "x_hog_shape": list(result.X_hog.shape),
+        "dataset_fingerprint": result.dataset_fingerprint,
     }
 
 
 class FeatureError(ValueError):
-    """Erreur lors de la lecture du dataset ou de l'extraction des caractéristiques."""
+    pass
 
 
 @dataclass(frozen=True)
 class SampleRecord:
-    """Une silhouette du dataset et ses métadonnées alignées."""
-
     relative_path: str
     path: Path
     participant: str
@@ -91,8 +76,6 @@ class SampleRecord:
 
 @dataclass
 class FeatureBundle:
-    """Matrices de caractéristiques alignées sur les mêmes images."""
-
     X_pixels: np.ndarray
     X_hog: np.ndarray
     y: np.ndarray
@@ -101,11 +84,8 @@ class FeatureBundle:
     dataset_fingerprint: str = ""
 
 
-# ---------------------------------------------------------------------------
-# Validation des silhouettes
-# ---------------------------------------------------------------------------
 def validate_silhouette(silhouette: np.ndarray, name: str = "La silhouette") -> np.ndarray:
-    """Vérifie qu'une silhouette est une image binaire uint8 64 x 64."""
+
     if not isinstance(silhouette, np.ndarray):
         raise FeatureError(f"{name} doit être un tableau NumPy.")
     expected_shape = (config.IMAGE_SIZE, config.IMAGE_SIZE)
@@ -121,7 +101,7 @@ def validate_silhouette(silhouette: np.ndarray, name: str = "La silhouette") -> 
 
 
 def load_silhouette(path: str | Path) -> np.ndarray:
-    """Charge une silhouette PNG en niveaux de gris et vérifie son format."""
+
     image_path = Path(path)
     if not image_path.is_file():
         raise FeatureError(f"Silhouette introuvable : {image_path}")
@@ -131,11 +111,8 @@ def load_silhouette(path: str | Path) -> np.ndarray:
     return validate_silhouette(image, f"L'image {image_path.name}")
 
 
-# ---------------------------------------------------------------------------
-# Extracteurs individuels
-# ---------------------------------------------------------------------------
 def extract_pixels(silhouette: np.ndarray) -> np.ndarray:
-    """Convertit une silhouette 64 x 64 en vecteur de 4 096 valeurs dans [0, 1]."""
+
     image = validate_silhouette(silhouette)
     features = image.flatten().astype(np.float64) / 255.0
     if features.shape != (config.PIXEL_FEATURE_DIM,):
@@ -144,11 +121,7 @@ def extract_pixels(silhouette: np.ndarray) -> np.ndarray:
 
 
 def extract_hog(silhouette: np.ndarray, visualize: bool = False) -> np.ndarray | tuple[np.ndarray, np.ndarray]:
-    """Extrait le descripteur HOG (1 764 valeurs) et, si demandé, son image.
 
-    Paramètres imposés : ``orientations=9``, ``pixels_per_cell=(8, 8)``,
-    ``cells_per_block=(2, 2)``, ``block_norm='L2-Hys'``.
-    """
     image = validate_silhouette(silhouette)
     image_float = image.astype(np.float64) / 255.0
     result = hog(
@@ -160,7 +133,7 @@ def extract_hog(silhouette: np.ndarray, visualize: bool = False) -> np.ndarray |
         visualize=visualize,
     )
     if visualize:
-        features, hog_image = result  # type: ignore[misc]
+        features, hog_image = result
         features_array = np.asarray(features, dtype=np.float64)
         if features_array.shape != (config.HOG_FEATURE_DIM,):
             raise FeatureError(f"Dimension HOG inattendue : {features_array.shape}.")
@@ -178,7 +151,7 @@ def extract_hog(silhouette: np.ndarray, visualize: bool = False) -> np.ndarray |
     output_fn=_feature_vector_trace_output,
 )
 def extract_feature_vector(silhouette: np.ndarray, feature_type: str) -> np.ndarray:
-    """Extrait le vecteur correspondant au type ``'pixels'`` ou ``'hog'``."""
+
     if feature_type == "pixels":
         return extract_pixels(silhouette)
     if feature_type == "hog":
@@ -188,7 +161,7 @@ def extract_feature_vector(silhouette: np.ndarray, feature_type: str) -> np.ndar
 
 
 def feature_dimension(feature_type: str) -> int:
-    """Retourne la dimension attendue pour un type de caractéristiques."""
+
     if feature_type == "pixels":
         return config.PIXEL_FEATURE_DIM
     if feature_type == "hog":
@@ -196,19 +169,11 @@ def feature_dimension(feature_type: str) -> int:
     raise FeatureError(f"Type de caractéristiques inconnu : {feature_type!r}.")
 
 
-# ---------------------------------------------------------------------------
-# Parcours du dataset et construction des matrices
-# ---------------------------------------------------------------------------
 def discover_samples(
     dataset_dir: str | Path = config.DATASET_DIR,
     classes: Sequence[str] = config.CLASSES,
 ) -> list[SampleRecord]:
-    """Parcourt ``dataset/participant_XX/<geste>/*.png`` dans un ordre déterministe.
 
-    L'ordre est : participants triés, classes dans l'ordre de ``classes``,
-    fichiers PNG triés par nom. Les deux matrices et les vecteurs ``y`` /
-    ``participants`` sont construits sur cette liste unique.
-    """
     root = Path(dataset_dir)
     if not root.is_dir():
         raise FeatureError(
@@ -252,7 +217,7 @@ def discover_samples(
 
 
 def compute_dataset_fingerprint(records: Sequence[SampleRecord]) -> str:
-    """Empreinte SHA-256 (chemins relatifs + contenus) pour détecter un cache obsolète."""
+
     digest = hashlib.sha256()
     for record in records:
         digest.update(record.relative_path.encode("utf-8"))
@@ -274,7 +239,7 @@ def build_feature_matrices(
     dataset_dir: str | Path = config.DATASET_DIR,
     classes: Sequence[str] = config.CLASSES,
 ) -> FeatureBundle:
-    """Construit ``X_pixels`` (n, 4096), ``X_hog`` (n, 1764), ``y`` et ``participants``."""
+
     root = Path(dataset_dir)
     records = discover_samples(root, classes)
     count = len(records)
@@ -303,14 +268,11 @@ def build_feature_matrices(
     )
 
 
-# ---------------------------------------------------------------------------
-# Sauvegarde / rechargement des matrices
-# ---------------------------------------------------------------------------
 def save_feature_matrices(
     bundle: FeatureBundle,
     output_dir: str | Path = config.FEATURES_DIR,
 ) -> dict[str, Path]:
-    """Sauvegarde les matrices ``.npy`` et un fichier ``feature_metadata.json``."""
+
     out = Path(output_dir)
     out.mkdir(parents=True, exist_ok=True)
     arrays = {
@@ -350,7 +312,7 @@ def save_feature_matrices(
 
 
 def load_feature_matrices(features_dir: str | Path = config.FEATURES_DIR) -> FeatureBundle:
-    """Recharge les matrices sauvegardées et vérifie leur cohérence."""
+
     source = Path(features_dir)
     metadata_path = source / "feature_metadata.json"
     if not metadata_path.is_file():
@@ -395,17 +357,14 @@ def load_feature_matrices(features_dir: str | Path = config.FEATURES_DIR) -> Fea
     )
 
 
-# ---------------------------------------------------------------------------
-# Visualisation HOG
-# ---------------------------------------------------------------------------
 def save_hog_visualization(
     silhouette: np.ndarray,
     output_path: str | Path,
     title: str | None = None,
 ) -> Path:
-    """Sauvegarde côte à côte la silhouette et son image HOG (figure Matplotlib)."""
+
     image = validate_silhouette(silhouette)
-    _, hog_image = extract_hog(image, visualize=True)  # type: ignore[misc]
+    _, hog_image = extract_hog(image, visualize=True)
     max_value = float(hog_image.max()) if hog_image.size else 0.0
     hog_display = hog_image / max_value if max_value > 0 else hog_image
 
@@ -434,11 +393,7 @@ def generate_hog_visualizations(
     screenshots_dir: str | Path = config.SCREENSHOTS_DIR,
     classes: Sequence[str] = (),
 ) -> list[Path]:
-    """Génère une visualisation HOG par geste (une silhouette réelle du dataset).
 
-    La figure est écrite dans ``results/figures/hog_<geste>.png`` puis copiée
-    dans ``screenshots/hog_<geste>.png`` pour le rapport.
-    """
     class_names = tuple(classes) if classes else config.CLASSES
     records = discover_samples(dataset_dir, class_names)
     first_by_class: dict[str, SampleRecord] = {}
@@ -468,9 +423,6 @@ def generate_hog_visualizations(
     return saved
 
 
-# ---------------------------------------------------------------------------
-# Interface en ligne de commande
-# ---------------------------------------------------------------------------
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=(
@@ -492,7 +444,7 @@ def _build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """Point d'entrée CLI : extraction complète des caractéristiques du dataset."""
+
     args = _build_parser().parse_args(argv)
     try:
         bundle = build_feature_matrices(args.dataset)

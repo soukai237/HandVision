@@ -1,11 +1,3 @@
-"""Suivi optionnel des entraînements et évaluations avec Comet ML.
-
-Le SDK ``comet_ml`` est importé paresseusement et uniquement lorsqu'un mode
-``online`` ou ``offline`` est effectivement configuré. Toute erreur (SDK absent,
-clé invalide, réseau indisponible) est interceptée : le pipeline scientifique
-continue sans jamais échouer à cause du suivi.
-"""
-
 from __future__ import annotations
 
 import logging
@@ -27,8 +19,6 @@ def _utc_timestamp() -> str:
 
 
 class CometTracker:
-    """Enveloppe minimale et défensive autour d'une expérience Comet ML."""
-
     def __init__(self, settings: CometSettings | None = None) -> None:
         self.settings = settings or get_comet_settings()
         self._experiment: Any | None = None
@@ -37,16 +27,16 @@ class CometTracker:
 
     @property
     def active(self) -> bool:
-        """Vrai si une expérience Comet est ouverte."""
+
         return self._experiment is not None
 
     @property
     def error(self) -> str | None:
-        """Dernière erreur de suivi rencontrée, sans secret."""
+
         return self._error
 
     def start(self, *, name: str | None = None, tags: Sequence[str] | None = None) -> bool:
-        """Ouvre une expérience ; retourne ``False`` si le suivi est indisponible."""
+
         if self._experiment is not None:
             return True
         if self._failed or self.settings.mode == "disabled":
@@ -97,7 +87,7 @@ class CometTracker:
                 )
             self._experiment = experiment
             return True
-        except Exception as exc:  # le suivi ne doit jamais bloquer le pipeline
+        except Exception as exc:
             self._failed = True
             self._error = f"{type(exc).__name__}: {exc}"
             LOGGER.warning("Suivi Comet ML indisponible : %s", self._error)
@@ -110,13 +100,13 @@ class CometTracker:
             method = getattr(self._experiment, method_name)
             method(*args, **kwargs)
             return True
-        except Exception as exc:  # erreur réseau ou SDK : on continue sans suivi
+        except Exception as exc:
             self._error = f"{type(exc).__name__}: {exc}"
             LOGGER.warning("Journalisation Comet ML ignorée (%s) : %s", method_name, self._error)
             return False
 
     def log_parameters(self, parameters: Mapping[str, Any], *, prefix: str | None = None) -> bool:
-        """Journalise des paramètres (hyperparamètres, environnement)."""
+
         payload = sanitize(dict(parameters))
         if prefix is None:
             return self._call("log_parameters", payload)
@@ -129,7 +119,7 @@ class CometTracker:
         prefix: str | None = None,
         step: int | None = None,
     ) -> bool:
-        """Journalise des métriques numériques."""
+
         payload = sanitize(dict(metrics))
         kwargs: dict[str, Any] = {}
         if prefix is not None:
@@ -145,7 +135,7 @@ class CometTracker:
         file_name: str | None = None,
         metadata: Mapping[str, Any] | None = None,
     ) -> bool:
-        """Téléverse un fichier artefact existant, sans jamais ouvrir un dataset entier."""
+
         path = Path(file_path)
         if not path.is_file():
             return False
@@ -157,11 +147,11 @@ class CometTracker:
         return self._call("log_asset", str(path), **kwargs)
 
     def add_tag(self, tag: str) -> bool:
-        """Ajoute une étiquette à l'expérience courante."""
+
         return self._call("add_tag", str(tag))
 
     def end(self) -> None:
-        """Ferme proprement l'expérience sans masquer les erreurs éventuelles."""
+
         if self._experiment is None:
             return
         experiment = self._experiment
@@ -199,7 +189,7 @@ def log_training_run(
     feature_origin: str,
     models_dir: str | Path,
 ) -> bool:
-    """Enregistre un entraînement complet (paramètres, temps, environnement, artefacts)."""
+
     settings = get_comet_settings()
     if settings.mode == "disabled":
         return False
@@ -241,7 +231,7 @@ def log_training_run(
             metadata={"artifact": "final_model", "model_id": config.FINAL_MODEL_ID},
         )
         return True
-    except Exception as exc:  # ceinture de sécurité supplémentaire
+    except Exception as exc:
         LOGGER.warning("Suivi Comet ML de l'entraînement ignoré : %s", exc)
         return False
     finally:
@@ -267,7 +257,7 @@ def _evaluation_artifact_paths(output_dir: Path) -> list[tuple[str, Path]]:
 
 
 def log_evaluation_run(artifacts: Any) -> bool:
-    """Enregistre une évaluation complète (paramètres, métriques, artefacts utiles)."""
+
     settings = get_comet_settings()
     if settings.mode == "disabled":
         return False
@@ -308,7 +298,7 @@ def log_evaluation_run(artifacts: Any) -> bool:
         for relative, path in _evaluation_artifact_paths(output_dir):
             tracker.log_asset(path, file_name=relative, metadata={"artifact": relative})
         return True
-    except Exception as exc:  # ceinture de sécurité supplémentaire
+    except Exception as exc:
         LOGGER.warning("Suivi Comet ML de l'évaluation ignoré : %s", exc)
         return False
     finally:

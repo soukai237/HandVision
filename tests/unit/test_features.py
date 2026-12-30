@@ -1,5 +1,3 @@
-"""Tests unitaires de features.py (pixels bruts, HOG, matrices alignées, visualisation)."""
-
 from __future__ import annotations
 
 import json
@@ -19,9 +17,6 @@ def silhouette() -> np.ndarray:
     return synthetic_silhouette(3, variant=0, participant_index=0)
 
 
-# ---------------------------------------------------------------------------
-# Extracteurs individuels
-# ---------------------------------------------------------------------------
 def test_extract_pixels_returns_4096_values_between_0_and_1(silhouette):
     vector = ft.extract_pixels(silhouette)
 
@@ -89,7 +84,7 @@ def test_validate_silhouette_rejects_wrong_shape_dtype_and_values(silhouette):
     with pytest.raises(ft.FeatureError):
         ft.extract_pixels(np.zeros((64, 64), dtype=np.uint8))
     with pytest.raises(ft.FeatureError):
-        ft.extract_pixels("pas une image")  # type: ignore[arg-type]
+        ft.extract_pixels("pas une image")
 
 
 def test_load_silhouette_valid_and_invalid_files(tmp_path):
@@ -126,14 +121,10 @@ def test_load_silhouette_valid_and_invalid_files(tmp_path):
         ft.load_silhouette(tmp_path / "absent.png")
 
 
-# ---------------------------------------------------------------------------
-# Parcours du dataset et matrices alignées
-# ---------------------------------------------------------------------------
 def test_discover_samples_order_labels_and_participants(synthetic_dataset):
     records = ft.discover_samples(synthetic_dataset)
 
     assert len(records) == 3 * 5 * 2 == 30
-    # participants triés, puis classes dans l'ordre de config.CLASSES, puis fichiers triés
     expected_keys = []
     for participant in config.PARTICIPANTS:
         for label, class_name in enumerate(config.CLASSES):
@@ -188,7 +179,6 @@ def test_build_feature_matrices_alignment_and_values(synthetic_dataset):
     assert set(bundle.participants.tolist()) == set(config.PARTICIPANTS)
     assert len(bundle.dataset_fingerprint) == 64
 
-    # vérification directe de l'alignement sur deux indices différents
     for index in (0, 13, 29):
         image = ft.load_silhouette(records[index].path)
         assert np.array_equal(bundle.X_pixels[index], ft.extract_pixels(image))
@@ -261,9 +251,6 @@ def test_dataset_fingerprint_changes_when_an_image_changes(synthetic_dataset):
     assert first_fingerprint != second_fingerprint
 
 
-# ---------------------------------------------------------------------------
-# Visualisation HOG
-# ---------------------------------------------------------------------------
 def test_save_hog_visualization_creates_readable_figure(silhouette, tmp_path):
     output_path = tmp_path / "hog_test.png"
     saved = ft.save_hog_visualization(silhouette, output_path, title="HOG test")
@@ -289,9 +276,6 @@ def test_generate_hog_visualizations_for_each_gesture(synthetic_dataset, tmp_pat
         assert cv2.imread(str(figure)) is not None
 
 
-# ---------------------------------------------------------------------------
-# CLI
-# ---------------------------------------------------------------------------
 def test_features_cli_on_missing_dataset_returns_error(tmp_path, capsys):
     exit_code = ft.main(["--dataset", str(tmp_path / "absent")])
     captured = capsys.readouterr()

@@ -1,5 +1,3 @@
-"""Doubles de test partagés pour vérifier le suivi Comet/Opik sans réseau."""
-
 from __future__ import annotations
 
 import threading
@@ -9,12 +7,7 @@ from typing import Any
 
 
 def build_fake_opik_module() -> types.ModuleType:
-    """Construit un faux module ``opik`` enregistrant traces, spans et appels.
 
-    Le module exposé contient ``clients`` (instances créées) et ``state``
-    (drapeaux de panne et événements de synchronisation pour tester le
-    comportement non bloquant).
-    """
     clients: list[Any] = []
     state: dict[str, Any] = {
         "fail_client_init": False,
@@ -23,9 +16,9 @@ def build_fake_opik_module() -> types.ModuleType:
         "fail_flush": False,
         "trace_delay": 0.0,
         "end_delay": 0.0,
-        "block_trace": None,  # threading.Event ou None
-        "release_trace": None,  # threading.Event ou None
-        "trace_entered": None,  # threading.Event ou None
+        "block_trace": None,
+        "release_trace": None,
+        "trace_entered": None,
     }
 
     class FakeSpan:
@@ -101,11 +94,7 @@ def build_fake_opik_module() -> types.ModuleType:
 
 
 def build_fake_comet_module() -> types.ModuleType:
-    """Construit un faux module ``comet_ml`` respectant l'API utilisée.
 
-    Le module exposé contient ``experiments``, ``start_calls``, ``configs`` et
-    ``state`` (drapeaux de panne).
-    """
     experiments: list[Any] = []
     start_calls: list[dict[str, Any]] = []
     configs: list[dict[str, Any]] = []
@@ -179,5 +168,5 @@ def build_fake_comet_module() -> types.ModuleType:
 
 
 def make_blocking_trace_events() -> tuple[threading.Event, threading.Event, threading.Event]:
-    """Retourne (block, release, entered) pour contrôler un faux appel réseau."""
+
     return threading.Event(), threading.Event(), threading.Event()

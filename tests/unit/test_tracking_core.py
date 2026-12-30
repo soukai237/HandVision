@@ -1,5 +1,3 @@
-"""Tests unitaires des utilitaires de suivi (sanitisation, métadonnées, .env)."""
-
 from __future__ import annotations
 
 import json
@@ -43,7 +41,6 @@ def test_sanitize_never_exposes_raw_arrays_or_binary_blobs():
     assert payload["nested"] == {"items": [1, 2, 3]}
     assert len(payload["long_text"]) <= 500
     assert "\x00" not in json.dumps(payload, ensure_ascii=False)
-    # Aucune valeur de pixel brute ne doit se retrouver dans la charge utile.
     assert "4032" not in json.dumps(payload)
 
 
@@ -114,7 +111,6 @@ def test_dotenv_file_is_loaded_only_when_present(monkeypatch, tmp_path):
     assert settings.project_name == "projet-dotenv"
     assert settings.mode == "online"
 
-    # Un chargement ultérieur ne relit pas le fichier (déjà chargé).
     env_file.write_text("COMET_PROJECT_NAME=autre-projet\n", encoding="utf-8")
     again = tracking_config.get_comet_settings()
     assert again.project_name == "projet-dotenv"
@@ -131,7 +127,6 @@ def test_dotenv_absence_and_missing_dependency_are_silent(monkeypatch, tmp_path)
     monkeypatch.setattr(tracking_config, "ENV_FILE", env_file)
     monkeypatch.setattr(tracking_config, "_DOTENV_LOADED", False)
     monkeypatch.setitem(sys.modules, "dotenv", None)
-    # ImportError sur un module None est absorbée : aucun crash.
     settings = tracking_config.get_comet_settings()
     assert settings.project_name == tracking_config.DEFAULT_PROJECT_NAME
     assert settings.mode == "disabled"

@@ -1,5 +1,3 @@
-"""Tests unitaires de Comet ML : modes, journalisation et robustesse."""
-
 from __future__ import annotations
 
 import json
@@ -165,7 +163,7 @@ def test_start_failure_is_absorbed_without_leaking_secret_or_retrying(fake_comet
     assert len(fake_comet.start_calls) == 1
 
     fake_comet.state["fail_start"] = False
-    assert tracker.start() is False  # pas de nouvelle tentative après échec
+    assert tracker.start() is False
     assert len(fake_comet.start_calls) == 1
 
 

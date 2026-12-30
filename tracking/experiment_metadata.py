@@ -1,5 +1,3 @@
-"""Métadonnées d'environnement et d'expérience pour Comet ML et Opik."""
-
 from __future__ import annotations
 
 import importlib.metadata
@@ -36,7 +34,7 @@ def _package_versions() -> dict[str, str | None]:
 
 
 def _git_commit() -> str | None:
-    """Lit le commit local sans lancer de sous-processus (``None`` sans dépôt)."""
+
     git_dir = config.BASE_DIR / ".git"
     head_file = git_dir / "HEAD"
     if not head_file.is_file():
@@ -54,7 +52,7 @@ def _git_commit() -> str | None:
 
 
 def environment_metadata() -> dict[str, Any]:
-    """Retourne un instantané JSON de l'environnement d'exécution."""
+
     return {
         "timestamp_utc": datetime.now(UTC).isoformat(timespec="seconds"),
         "python_version": platform.python_version(),
@@ -85,7 +83,7 @@ def _feature_dimension(feature_type: str) -> int:
 
 
 def training_parameters() -> dict[str, Any]:
-    """Retourne les hyperparamètres fixes du protocole (HOG, k-NN, SVM, M1-M4)."""
+
     models: dict[str, dict[str, Any]] = {}
     for model_id in config.MODEL_IDS:
         spec = config.MODEL_SPECS[model_id]
@@ -96,7 +94,7 @@ def training_parameters() -> dict[str, Any]:
             "feature_type": feature_type,
             "feature_dim": _feature_dimension(feature_type),
             "classifier_type": classifier_type,
-            "classifier_params": _json_ready(dict(spec["classifier_params"])),  # type: ignore[arg-type]
+            "classifier_params": _json_ready(dict(spec["classifier_params"])),
         }
     return {
         "classes": list(config.CLASSES),
@@ -125,7 +123,7 @@ def training_parameters() -> dict[str, Any]:
 
 
 def artifact_size_bytes(path: str | Path) -> int | None:
-    """Taille d'un artefact local, ou ``None`` s'il est absent."""
+
     file_path = Path(path)
     try:
         return file_path.stat().st_size if file_path.is_file() else None

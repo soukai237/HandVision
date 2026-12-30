@@ -1,5 +1,3 @@
-"""Tests unitaires de ui.py (translittération ASCII, panneaux, captures PNG uniques)."""
-
 from __future__ import annotations
 
 import cv2
@@ -26,10 +24,8 @@ def test_render_text_panel_dimensions_colors_and_validation():
 
     assert panel.shape == (180, 640, 3) and panel.dtype == np.uint8
     background = np.array([28, 28, 30], dtype=np.uint8)
-    # le fond est majoritaire mais du texte a bien été dessiné
     assert np.count_nonzero(np.all(panel == background, axis=2)) < panel.shape[0] * panel.shape[1]
     assert np.count_nonzero(np.any(panel != background, axis=2)) > 100
-    # bordure 1 pixel présente
     assert tuple(int(v) for v in panel[0, 0]) == (72, 72, 72)
 
     with pytest.raises(ValueError):
@@ -45,7 +41,6 @@ def test_render_text_panel_handles_long_lines_and_overflow_safely():
     background = np.array([32, 30, 28], dtype=np.uint8)
     assert np.count_nonzero(np.any(panel != background, axis=2)) > 50
 
-    # beaucoup de lignes : le rendu s'arrête proprement avant de déborder
     many = [TextLine(f"Ligne {index}") for index in range(40)]
     crowded = render_text_panel(320, 100, many)
     assert crowded.shape == (100, 320, 3)
@@ -71,8 +66,7 @@ def test_save_png_unique_writes_distinct_readable_files(tmp_path):
     with pytest.raises(ValueError):
         save_png_unique(np.zeros((0, 0, 3), dtype=np.uint8), "app", tmp_path / "captures")
     with pytest.raises(ValueError):
-        save_png_unique("pas une image", "app", tmp_path / "captures")  # type: ignore[arg-type]
-    # aucun fichier écrit par les appels invalides
+        save_png_unique("pas une image", "app", tmp_path / "captures")
     assert len(list((tmp_path / "captures").glob("*.png"))) == 2
 
 

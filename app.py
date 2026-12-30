@@ -1,20 +1,3 @@
-"""Application temps réel de reconnaissance de gestes de la main.
-
-Déroulement pour chaque frame :
-    webcam -> ROI 300 x 300 -> prétraitement -> segmentation -> morphologie
-    -> contour -> silhouette 64 x 64 -> caractéristiques du modèle final (HOG)
-    -> prédiction SVM -> stabilisation (deque de 5 + Counter, majorité >= 3)
-    -> déclenchement unique d'une commande -> interface OpenCV.
-
-Règles importantes :
-* aucune segmentation ni classification avant la calibration (touche ``b``) ;
-* en l'absence de main : affichage « Aucune main », aucun appel au
-  classificateur, réinitialisation de l'historique et réarmement des commandes ;
-* une commande n'est déclenchée qu'une fois par geste confirmé ; le retrait de
-  la main réarme la même commande ;
-* ``s`` enregistre une capture d'écran réelle du tableau de bord, ``q`` quitte.
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -60,17 +43,7 @@ LIGHT = (235, 235, 235)
 MUTED = (165, 165, 165)
 
 
-# ---------------------------------------------------------------------------
-# Stabilisation temporelle
-# ---------------------------------------------------------------------------
 class GestureStabilizer:
-    """Lisse les prédictions avec les cinq dernières valeurs (deque + Counter).
-
-    La classe majoritaire n'est retournée qu'une fois l'historique complet
-    (5 prédictions) et si au moins 3 prédictions concordent. Sinon ``None`` est
-    retourné. ``reset`` vide l'historique lorsque la main disparaît.
-    """
-
     def __init__(
         self,
         window_size: int = config.STABILIZATION_WINDOW,
@@ -86,21 +59,17 @@ class GestureStabilizer:
 
     @property
     def history(self) -> tuple[str, ...]:
-        """Copie ordonnée (ancienne -> récente) des prédictions conservées."""
         return tuple(self._history)
 
     @property
     def sample_count(self) -> int:
-        """Nombre de prédictions actuellement dans l'historique."""
         return len(self._history)
 
     @property
     def ready(self) -> bool:
-        """Vrai lorsque la fenêtre contient assez de prédictions pour décider."""
         return len(self._history) >= self.window_size
 
     def update(self, prediction: str) -> str | None:
-        """Ajoute une prédiction et retourne le geste confirmé, ou ``None``."""
         self._history.append(str(prediction))
         if len(self._history) < self.window_size:
             return None
@@ -111,36 +80,20 @@ class GestureStabilizer:
         return None
 
     def votes_for(self, label: str) -> int:
-        """Nombre de voix actuelles pour un libellé dans la fenêtre."""
         return Counter(self._history)[label]
 
     def reset(self) -> None:
-        """Vide l'historique (retrait de la main, recalibration)."""
         self._history.clear()
 
 
-# ---------------------------------------------------------------------------
-# Commandes déclenchées
-# ---------------------------------------------------------------------------
 @dataclass(frozen=True)
 class CommandEvent:
-    """Événement de déclenchement d'une commande (une seule fois par confirmation)."""
-
     gesture: str
     command: str
     timestamp: str
 
 
 class GestureCommander:
-    """Déclenche une commande une seule fois par geste confirmé, réarmée au retrait.
-
-    * ``on_confirmed_gesture`` ignore ``None`` (stabilisation en cours) et les
-      confirmations répétées du même geste ;
-    * un geste différent déclenche sa propre commande une fois ;
-    * ``on_hand_lost`` (ou ``rearm``) autorise à nouveau le déclenchement du
-      même geste lorsque la main réapparaît.
-    """
-
     def __init__(
         self,
         command_map: Mapping[str, str] = config.GESTURE_COMMANDS,
@@ -158,26 +111,21 @@ class GestureCommander:
 
     @property
     def active_gesture(self) -> str | None:
-        """Geste actuellement verrouillé (``None`` si la commande est réarmée)."""
         return self._active_gesture
 
     @property
     def last_event(self) -> CommandEvent | None:
-        """Dernier événement déclenché (conservé pour l'affichage)."""
         return self._last_event
 
     @property
     def history(self) -> tuple[CommandEvent, ...]:
-        """Derniers événements déclenchés (ordre chronologique)."""
         return tuple(self._history)
 
     @property
     def total_triggers(self) -> int:
-        """Nombre total de déclenchements depuis le lancement."""
         return self._total_triggers
 
     def on_confirmed_gesture(self, gesture: str | None) -> CommandEvent | None:
-        """Traite un geste confirmé ; retourne l'événement uniquement au 1er déclenchement."""
         if gesture is None:
             return None
         if gesture not in self._command_map:
@@ -196,21 +144,16 @@ class GestureCommander:
         return event
 
     def rearm(self) -> None:
-        """Réarme les commandes sans effacer l'historique d'affichage."""
+
         self._active_gesture = None
 
     def on_hand_lost(self) -> None:
-        """Réarme la commande courante lorsque la main disparaît."""
+
         self.rearm()
 
 
-# ---------------------------------------------------------------------------
-# Moteur de reconnaissance (sans dépendance à l'interface)
-# ---------------------------------------------------------------------------
 @dataclass(frozen=True)
 class RecognitionOutcome:
-    """Décision complète pour une frame (main présente ou non)."""
-
     hand_detected: bool
     raw_gesture: str | None
     confirmed_gesture: str | None
@@ -220,13 +163,6 @@ class RecognitionOutcome:
 
 
 class RealtimeRecognizer:
-    """Articule prédiction, stabilisation et déclenchement des commandes.
-
-    Le prédicteur est injectable (utilisé tel quel en production, remplacé par
-    un faux prédicteur dans les tests unitaires). Sans main (``silhouette is
-    None``), le prédicteur n'est jamais appelé.
-    """
-
     def __init__(
         self,
         model: Any,
@@ -251,12 +187,7 @@ class RealtimeRecognizer:
         *,
         preprocessing_time_ms: float | None = None,
     ) -> RecognitionOutcome:
-        """Traite une silhouette (ou ``None`` si aucune main n'est détectée).
 
-        ``preprocessing_time_ms`` provient de la boucle applicative lorsque la
-        segmentation a déjà été mesurée ; il n'est utilisé que pour le traçage
-        optionnel et ne modifie jamais la décision.
-        """
         started = time.perf_counter()
         if silhouette is None:
             self.stabilizer.reset()
@@ -451,17 +382,12 @@ class RealtimeRecognizer:
         )
 
     def reset(self) -> None:
-        """Réinitialise l'historique et réarme les commandes (ex. recalibration)."""
+
         self.stabilizer.reset()
         self.commander.on_hand_lost()
 
 
-# ---------------------------------------------------------------------------
-# Mesure du FPS
-# ---------------------------------------------------------------------------
 class FpsMeter:
-    """Moyenne glissante du nombre d'images traitées par seconde."""
-
     def __init__(self, window: int = config.FPS_WINDOW) -> None:
         if isinstance(window, bool) or not isinstance(window, int) or window < 2:
             raise ValueError("La fenêtre FPS doit être un entier supérieur ou égal à 2.")
@@ -469,7 +395,7 @@ class FpsMeter:
         self._timestamps: deque[float] = deque(maxlen=window)
 
     def tick(self, now: float | None = None) -> float:
-        """Enregistre un instant (perf_counter par défaut) et retourne le FPS moyen."""
+
         timestamp = time.perf_counter() if now is None else float(now)
         if self._timestamps and timestamp < self._timestamps[-1]:
             raise ValueError("Les horodatages FPS doivent être croissants.")
@@ -482,13 +408,10 @@ class FpsMeter:
         return float(len(self._timestamps) - 1) / elapsed
 
     def reset(self) -> None:
-        """Vide l'historique des instants."""
+
         self._timestamps.clear()
 
 
-# ---------------------------------------------------------------------------
-# Interface OpenCV : panneaux et tableau de bord
-# ---------------------------------------------------------------------------
 def _status_panel(
     *,
     calibrated: bool,
@@ -599,7 +522,7 @@ def compose_dashboard(
     status_panel: np.ndarray,
     command_panel: np.ndarray,
 ) -> np.ndarray:
-    """Assemble le tableau de bord 1300 x 660 (webcam + étapes + statut + commandes)."""
+
     parts = (annotated_frame, stage_panel, status_panel, command_panel)
     names = ("image annotee", "panneau des etapes", "panneau de statut", "panneau des commandes")
     for part, name in zip(parts, names, strict=True):
@@ -621,9 +544,6 @@ def compose_dashboard(
     return np.hstack([left_column, right_column])
 
 
-# ---------------------------------------------------------------------------
-# Boucle temps réel
-# ---------------------------------------------------------------------------
 def run_application(
     model_path: str | Path,
     metadata_path: str | Path | None = None,
@@ -632,7 +552,7 @@ def run_application(
     screenshots_dir: str | Path = config.SCREENSHOTS_DIR,
     window_name: str = config.APP_WINDOW_NAME,
 ) -> int:
-    """Ouvre la webcam et exécute la reconnaissance jusqu'à la touche ``q``."""
+
     model, metadata = load_model_with_metadata(model_path, metadata_path)
     stabilizer = GestureStabilizer()
     commander = GestureCommander()
@@ -687,7 +607,6 @@ def run_application(
                 if result.hand_detected and result.silhouette is not None:
                     outcome = recognizer.process(result.silhouette, preprocessing_time_ms=preprocessing_time_ms)
                 else:
-                    # Aucune main : moteur prévenu sans appel au classificateur.
                     outcome = recognizer.process(None, preprocessing_time_ms=preprocessing_time_ms)
                 stage_panel = render_stage_panel(result, tile_size=220, columns=3)
 
@@ -763,7 +682,7 @@ def _build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """Point d'entrée CLI de l'application temps réel."""
+
     args = _build_parser().parse_args(argv)
     if args.metadata is not None and args.model is None:
         print("Erreur : --metadata nécessite aussi --model.", file=sys.stderr)

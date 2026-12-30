@@ -1,5 +1,3 @@
-"""Tests unitaires de preprocessing.py (ROI, segmentation, morphologie, normalisation)."""
-
 from __future__ import annotations
 
 import cv2
@@ -17,9 +15,6 @@ import config
 import preprocessing as pp
 
 
-# ---------------------------------------------------------------------------
-# Acquisition, ROI et prétraitement
-# ---------------------------------------------------------------------------
 def test_extract_roi_is_numpy_slice_without_annotation():
     frame = np.zeros((config.FRAME_HEIGHT, config.FRAME_WIDTH, 3), dtype=np.uint8)
     x, y, w, h = config.ROI
@@ -30,8 +25,8 @@ def test_extract_roi_is_numpy_slice_without_annotation():
 
     assert roi.shape == (300, 300, 3)
     assert np.array_equal(roi, frame[y : y + h, x : x + w])
-    assert np.shares_memory(roi, frame)  # slicing NumPy, pas de copie annotée
-    assert int(roi[0, 0, 0]) == 123  # le pixel (0,0) hors ROI n'est pas inclus
+    assert np.shares_memory(roi, frame)
+    assert int(roi[0, 0, 0]) == 123
 
 
 def test_extract_roi_rejects_invalid_frame_or_out_of_bounds_roi():
@@ -52,11 +47,10 @@ def test_draw_roi_returns_annotated_copy_without_mutating_input():
 
     annotated = pp.draw_roi(frame, color=color)
 
-    assert np.array_equal(frame, original)  # entrée intacte
+    assert np.array_equal(frame, original)
     assert not np.array_equal(annotated, frame)
     assert tuple(int(v) for v in annotated[y, x]) == color
     assert tuple(int(v) for v in annotated[y, x + w - 1]) == color
-    # l'intérieur de la ROI n'est pas peint
     assert tuple(int(v) for v in annotated[y + h // 2, x + w // 2]) == (BG_VALUE, BG_VALUE, BG_VALUE)
 
 
@@ -74,7 +68,6 @@ def test_preprocess_gray_roi_matches_cvtcolor_and_gaussian_blur():
         assert result.shape == (300, 300)
         assert result.dtype == np.uint8
         assert np.array_equal(result, expected)
-        # le flou crée bien des niveaux intermédiaires aux frontières
         assert int(result.min()) < HAND_VALUE
         assert int(result.max()) > BG_VALUE
 
@@ -114,9 +107,6 @@ def test_open_camera_rejects_negative_index_without_touching_hardware():
         pp.open_camera(-1)
 
 
-# ---------------------------------------------------------------------------
-# Seuillage, morphologie et plus grand contour
-# ---------------------------------------------------------------------------
 def test_threshold_difference_strictly_greater_than_threshold():
     difference = np.array([[0, 10, 15, 30, 31, 50, 51, 255]], dtype=np.uint8)
     mask_15 = pp.threshold_difference(difference, 15)
@@ -141,14 +131,14 @@ def test_compute_difference_and_dimension_mismatch():
     with pytest.raises(pp.PreprocessingError):
         pp.compute_difference(first, np.full((9, 10), 30, dtype=np.uint8))
     with pytest.raises(pp.PreprocessingError):
-        pp.compute_difference(first, None)  # type: ignore[arg-type]
+        pp.compute_difference(first, None)
 
 
 def test_clean_mask_opening_removes_noise_closing_fills_small_hole():
     mask = np.zeros((120, 120), dtype=np.uint8)
     cv2.rectangle(mask, (30, 30), (89, 89), 255, cv2.FILLED)
-    mask[60, 60] = 0  # trou d'un pixel
-    mask[5, 5] = 255  # bruit isolé
+    mask[60, 60] = 0
+    mask[5, 5] = 255
     mask[5, 114] = 255
 
     cleaned = pp.clean_mask(mask, kernel_size=3)
@@ -156,7 +146,7 @@ def test_clean_mask_opening_removes_noise_closing_fills_small_hole():
     assert cleaned.dtype == np.uint8 and cleaned.shape == mask.shape
     assert int(cleaned[5, 5]) == 0
     assert int(cleaned[5, 114]) == 0
-    assert int(cleaned[60, 60]) == 255  # petit trou comblé par la fermeture
+    assert int(cleaned[60, 60]) == 255
     assert int(cleaned[60, 40]) == 255
     assert set(np.unique(cleaned).tolist()) <= {0, 255}
 
@@ -164,9 +154,9 @@ def test_clean_mask_opening_removes_noise_closing_fills_small_hole():
 def test_clean_mask_preserves_gap_between_fingers():
     mask = np.zeros((120, 120), dtype=np.uint8)
     cv2.rectangle(mask, (30, 20), (49, 90), 255, cv2.FILLED)
-    cv2.rectangle(mask, (57, 20), (76, 90), 255, cv2.FILLED)  # espace de 7 pixels
+    cv2.rectangle(mask, (57, 20), (76, 90), 255, cv2.FILLED)
     cleaned = pp.clean_mask(mask, kernel_size=3)
-    assert int(cleaned[55, 53]) == 0  # l'espace entre les doigts n'est pas comblé
+    assert int(cleaned[55, 53]) == 0
     assert int(cleaned[55, 40]) == 255
     assert int(cleaned[55, 66]) == 255
     cleaned5 = pp.clean_mask(mask, kernel_size=5)
@@ -185,8 +175,8 @@ def test_clean_mask_validates_inputs():
 
 def test_extract_hand_contour_keeps_only_largest_region_and_applies_min_area():
     mask = np.zeros((200, 200), dtype=np.uint8)
-    cv2.rectangle(mask, (20, 20), (59, 59), 255, cv2.FILLED)  # petite région (1600 px)
-    cv2.rectangle(mask, (100, 70), (179, 169), 255, cv2.FILLED)  # grande région (8000 px)
+    cv2.rectangle(mask, (20, 20), (59, 59), 255, cv2.FILLED)
+    cv2.rectangle(mask, (100, 70), (179, 169), 255, cv2.FILLED)
 
     extraction = pp.extract_hand_contour(mask, min_area=1000)
 
@@ -197,18 +187,17 @@ def test_extract_hand_contour_keeps_only_largest_region_and_applies_min_area():
     bx, by, bw, bh = extraction.bbox
     assert (bx, by) == pytest.approx((100, 70), abs=1)
     assert bw == pytest.approx(80, abs=2) and bh == pytest.approx(100, abs=2)
-    # la petite région est exclue du masque retenu
     assert int(extraction.contour_mask[30, 30]) == 0
     assert int(extraction.contour_mask[120, 140]) == 255
     assert np.count_nonzero(extraction.contour_mask) == 80 * 100
-    assert 7000 < extraction.area <= 80 * 100  # cv2.contourArea exclut le contour du bord
+    assert 7000 < extraction.area <= 80 * 100
 
     rejected = pp.extract_hand_contour(mask, min_area=9000)
     assert rejected.hand_detected is False
     assert rejected.largest_contour is None
     assert rejected.bbox is None
     assert np.count_nonzero(rejected.contour_mask) == 0
-    assert rejected.area > 7000  # aire du plus grand candidat conservée pour diagnostic
+    assert rejected.area > 7000
 
     empty = pp.extract_hand_contour(np.zeros((50, 50), dtype=np.uint8), min_area=10)
     assert empty.hand_detected is False and empty.area == 0.0
@@ -223,20 +212,17 @@ def test_extract_hand_contour_validates_mask_and_min_area():
         pp.extract_hand_contour(np.zeros((20, 20, 3), dtype=np.uint8))
 
 
-# ---------------------------------------------------------------------------
-# Normalisation 64 x 64
-# ---------------------------------------------------------------------------
 def test_normalize_silhouette_example_120x200_gives_38x64_centered_by_13():
     silhouette = np.zeros((250, 250), dtype=np.uint8)
-    silhouette[20:220, 60:180] = 255  # 120 x 200
+    silhouette[20:220, 60:180] = 255
     normalized = pp.normalize_silhouette(silhouette, output_size=64)
 
     assert normalized.shape == (64, 64)
     assert normalized.dtype == np.uint8
     assert set(np.unique(normalized).tolist()) <= {0, 255}
     ys, xs = np.nonzero(normalized)
-    assert xs.min() == 13 and xs.max() == 50  # largeur 38, 13 pixels noirs à gauche/droite
-    assert ys.min() == 0 and ys.max() == 63  # hauteur 64
+    assert xs.min() == 13 and xs.max() == 50
+    assert ys.min() == 0 and ys.max() == 63
     assert normalized.shape[1] - 1 - xs.max() == 13
     assert np.all(normalized[:, :13] == 0)
     assert np.all(normalized[:, 51:] == 0)
@@ -245,28 +231,27 @@ def test_normalize_silhouette_example_120x200_gives_38x64_centered_by_13():
 
 def test_normalize_silhouette_wide_shape_preserves_aspect_ratio():
     silhouette = np.zeros((200, 260), dtype=np.uint8)
-    silhouette[40:160, 30:230] = 255  # 200 x 120
+    silhouette[40:160, 30:230] = 255
     normalized = pp.normalize_silhouette(silhouette, output_size=64)
     ys, xs = np.nonzero(normalized)
-    assert (ys.min(), ys.max()) == (13, 50)  # hauteur 38
-    assert (xs.min(), xs.max()) == (0, 63)  # largeur 64
+    assert (ys.min(), ys.max()) == (13, 50)
+    assert (xs.min(), xs.max()) == (0, 63)
     assert normalized.shape == (64, 64)
 
 
 def test_normalize_silhouette_keeps_binary_values_and_centers_odd_padding():
     silhouette = np.zeros((20, 20), dtype=np.uint8)
-    silhouette[5:15, 0:5] = 255  # 10 x 5 -> 64 x 32 (50 de marge, 25 de chaque côté)
+    silhouette[5:15, 0:5] = 255
     normalized = pp.normalize_silhouette(silhouette, output_size=64)
     ys, xs = np.nonzero(normalized)
     assert xs.min() == 16 and xs.max() == 47
     assert ys.min() == 0 and ys.max() == 63
-    # cas de marge impaire : la silhouette reste centrée à un pixel près
     silhouette2 = np.zeros((11, 10), dtype=np.uint8)
-    silhouette2[0:10, 0:10] = 255  # 10 x 10 -> 64 x 64, aucun padding
+    silhouette2[0:10, 0:10] = 255
     normalized2 = pp.normalize_silhouette(silhouette2, output_size=64)
     assert np.all(normalized2 == 255)
     silhouette3 = np.zeros((7, 7), dtype=np.uint8)
-    silhouette3[0:7, 0:1] = 255  # 1 x 7 -> 9 x 64 (arrondi 64/7=9.14 -> 9)
+    silhouette3[0:7, 0:1] = 255
     normalized3 = pp.normalize_silhouette(silhouette3, output_size=64)
     ys3, xs3 = np.nonzero(normalized3)
     assert (ys3.min(), ys3.max()) == (0, 63)
@@ -284,9 +269,6 @@ def test_normalize_silhouette_rejects_empty_non_binary_and_bad_output_size():
         pp.normalize_silhouette(np.zeros((64, 64, 3), dtype=np.uint8))
 
 
-# ---------------------------------------------------------------------------
-# Pipeline complet
-# ---------------------------------------------------------------------------
 def test_process_roi_full_pipeline_produces_all_stages(calibrated_background):
     roi = make_hand_roi("open_hand")
     result = pp.process_roi(roi, calibrated_background)
@@ -306,7 +288,6 @@ def test_process_roi_full_pipeline_produces_all_stages(calibrated_background):
     assert result.contour_area > config.MIN_CONTOUR_AREA
     assert result.roi_origin == (0, 0)
     assert pp.validate_segmentation_quality(result) == []
-    # le masque retenu est inclus dans le masque nettoyé après morphologie
     assert np.count_nonzero(result.retained_contour_mask) <= np.count_nonzero(result.mask_after_morphology)
     assert np.all(result.mask_after_morphology[result.retained_contour_mask == 255] == 255)
     assert np.count_nonzero(result.mask_before_morphology) > 0
@@ -322,10 +303,9 @@ def test_process_frame_extracts_roi_and_maps_contour_origin(calibrated_backgroun
     assert np.array_equal(result.roi_bgr, frame[config.ROI_Y : config.ROI_Y + 300, config.ROI_X : config.ROI_X + 300])
 
     annotated = pp.draw_result_on_frame(frame, result)
-    assert np.array_equal(frame, original)  # aucune mutation de la frame
+    assert np.array_equal(frame, original)
     x, y, w, h = config.ROI
     assert tuple(int(v) for v in annotated[y, x]) == (0, 220, 0)
-    # le contour est dessiné à l'intérieur de la zone ROI (couleur contour)
     roi_part = annotated[y : y + h, x : x + w]
     contour_color = np.array([0, 255, 255], dtype=np.uint8)
     assert np.any(np.all(roi_part == contour_color, axis=2))
@@ -347,7 +327,7 @@ def test_process_roi_with_empty_roi_reports_no_hand(calibrated_background, empty
 def test_process_roi_requires_valid_calibrated_background():
     roi = make_empty_roi()
     with pytest.raises(pp.PreprocessingError, match="non calibré"):
-        pp.process_roi(roi, None)  # type: ignore[arg-type]
+        pp.process_roi(roi, None)
     with pytest.raises(pp.PreprocessingError):
         pp.process_roi(roi, np.zeros((100, 100), dtype=np.uint8))
     with pytest.raises(pp.PreprocessingError):
@@ -372,9 +352,8 @@ def test_parameter_variants_thresholds_15_30_50_and_kernels_3_5(calibrated_backg
                 assert result.silhouette.shape == (64, 64)
                 if blur_kernel == 5 and morph_kernel == 3:
                     foreground_counts.append(int(np.count_nonzero(result.mask_before_morphology)))
-    # un seuil plus élevé ne peut pas augmenter le nombre de pixels de différence retenus
     assert foreground_counts[0] >= foreground_counts[1] >= foreground_counts[2]
-    assert foreground_counts[0] > foreground_counts[2]  # les gradients de bord sont éliminés à T=50
+    assert foreground_counts[0] > foreground_counts[2]
 
 
 def test_validate_segmentation_quality_rejects_clipped_and_oversized(calibrated_background, empty_roi):
@@ -391,12 +370,9 @@ def test_validate_segmentation_quality_rejects_clipped_and_oversized(calibrated_
     oversized_reasons = pp.validate_segmentation_quality(oversized)
     assert any("trop grande" in reason for reason in oversized_reasons)
 
-    assert pp.validate_segmentation_quality(None) == ["resultat de segmentation invalide"]  # type: ignore[arg-type]
+    assert pp.validate_segmentation_quality(None) == ["resultat de segmentation invalide"]
 
 
-# ---------------------------------------------------------------------------
-# Visualisation des étapes
-# ---------------------------------------------------------------------------
 def test_render_stage_panel_dimensions_placeholders_and_high_resolution(calibrated_background, empty_roi):
     hand_result = pp.process_roi(make_hand_roi("two_fingers"), calibrated_background)
     no_hand_result = pp.process_roi(empty_roi, calibrated_background)
@@ -412,7 +388,6 @@ def test_render_stage_panel_dimensions_placeholders_and_high_resolution(calibrat
     assert high_res.shape == (600, 900, 3)
     assert not np.array_equal(panel, waiting)
     assert not np.array_equal(panel, no_hand)
-    # six tuiles distinctes attendues pour un résultat avec main
     assert len(np.unique(panel.reshape(-1, 3), axis=0)) > 10
     with pytest.raises(pp.PreprocessingError):
         pp.render_stage_panel(hand_result, tile_size=50)

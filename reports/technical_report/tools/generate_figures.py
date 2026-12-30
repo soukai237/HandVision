@@ -1,13 +1,3 @@
-"""Génère les figures du rapport technique à partir des données réelles du projet.
-
-Toutes les figures sont construites à partir du dataset, des matrices de
-caractéristiques, des résultats d'évaluation et des captures existants.
-Aucune image n'est simulée ni fabriquée.
-
-Usage (depuis la racine du projet) :
-    python reports/technical_report/tools/generate_figures.py
-"""
-
 from __future__ import annotations
 
 import json
@@ -18,9 +8,9 @@ import cv2
 import matplotlib
 
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-import numpy as np  # noqa: E402
-from skimage.feature import hog  # noqa: E402
+import matplotlib.pyplot as plt
+import numpy as np
+from skimage.feature import hog
 
 ROOT = Path(__file__).resolve().parents[3]
 REPORT = Path(__file__).resolve().parents[1]
@@ -101,9 +91,7 @@ def dataset_examples() -> None:
             columns.append((part, session))
     for row, gesture in enumerate(CLASSES):
         for col, (part, session) in enumerate(columns):
-            files = sorted(
-                p for p in (DATASET / part / gesture).glob(f"{session}_*.png")
-            )
+            files = sorted(p for p in (DATASET / part / gesture).glob(f"{session}_*.png"))
             ax = axes[row, col]
             if files:
                 image = cv2.imread(str(files[0]), cv2.IMREAD_GRAYSCALE)
@@ -138,7 +126,13 @@ def dataset_fill_ratios() -> None:
         widths=0.55,
         medianprops={"color": "#222222", "linewidth": 1.2},
         meanprops={"marker": "D", "markerfacecolor": "white", "markeredgecolor": "#222222", "markersize": 4},
-        flierprops={"marker": "o", "markersize": 2.5, "markerfacecolor": "#777777", "markeredgecolor": "none", "alpha": 0.5},
+        flierprops={
+            "marker": "o",
+            "markersize": 2.5,
+            "markerfacecolor": "#777777",
+            "markeredgecolor": "none",
+            "alpha": 0.5,
+        },
     )
     palette = ["#d9e6f2", "#fbe3c8", "#d8ecd4", "#e5d9f0", "#f7d9d9"]
     for patch, color in zip(box["boxes"], palette):
@@ -290,7 +284,9 @@ def results_figures() -> None:
     width = 0.19
     for index, model in enumerate(models):
         values = [f1_by_class[model][g] for g in CLASSES]
-        bars = ax.bar(x + (index - 1.5) * width, values, width, color=COLORS[index], label=model, edgecolor="white", linewidth=0.4)
+        bars = ax.bar(
+            x + (index - 1.5) * width, values, width, color=COLORS[index], label=model, edgecolor="white", linewidth=0.4
+        )
         for bar, value in zip(bars, values):
             ax.text(
                 bar.get_x() + bar.get_width() / 2,
@@ -321,7 +317,9 @@ def results_figures() -> None:
     fig, ax = plt.subplots(figsize=(7.0, 3.2))
     for index, model in enumerate(models):
         values = [errors[model][g] for g in CLASSES]
-        bars = ax.bar(x + (index - 1.5) * width, values, width, color=COLORS[index], label=model, edgecolor="white", linewidth=0.4)
+        bars = ax.bar(
+            x + (index - 1.5) * width, values, width, color=COLORS[index], label=model, edgecolor="white", linewidth=0.4
+        )
         for bar, value in zip(bars, values):
             ax.text(
                 bar.get_x() + bar.get_width() / 2,

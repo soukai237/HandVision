@@ -1,20 +1,3 @@
-"""Entraînement des quatre modèles classiques et sauvegarde du modèle final.
-
-Protocole strict, sans fuite de données :
-    entraînement : participants 01 et 02 uniquement ;
-    test réservé : participant 03 (jamais utilisé pour régler un paramètre).
-
-Les quatre configurations sont fixées à l'avance :
-    M1 : pixels bruts + k-NN (n_neighbors=5)
-    M2 : pixels bruts + SVM (RBF, C=10, gamma='scale')
-    M3 : HOG + k-NN (n_neighbors=5)
-    M4 : HOG + SVM (RBF, C=10, gamma='scale')  <- modèle final choisi a priori
-
-Chaque modèle est sauvegardé avec ``joblib.dump`` et accompagné d'un fichier
-JSON de métadonnées (type de caractéristiques, paramètres HOG, paramètres du
-classifieur, classes, date, informations sur le dataset d'entraînement).
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -54,15 +37,15 @@ from tracking.comet_tracker import log_training_run
 def _load_model_trace_metadata(model_path: object, metadata_path: object = None, **kwargs: object) -> dict[str, object]:
     metadata_name = None
     if metadata_path is not None:
-        metadata_name = Path(metadata_path).name  # type: ignore[arg-type]
+        metadata_name = Path(metadata_path).name
     return {
-        "model_file": Path(model_path).name,  # type: ignore[arg-type]
+        "model_file": Path(model_path).name,
         "metadata_file": metadata_name,
     }
 
 
 def _load_model_trace_output(result: object, *args: object, **kwargs: object) -> dict[str, object]:
-    estimator, metadata = result  # type: ignore[misc]
+    estimator, metadata = result
     return {
         "model_id": metadata.get("model_id"),
         "feature_type": metadata.get("feature_type"),
@@ -99,23 +82,16 @@ def _predict_trace_output(
 
 
 class TrainingError(RuntimeError):
-    """Erreur liée à la séparation des données, à l'entraînement ou au modèle."""
+    pass
 
 
-# ---------------------------------------------------------------------------
-# Séparation stricte par participant
-# ---------------------------------------------------------------------------
 def split_by_participant(
     participants: Sequence[str] | np.ndarray,
     y: Sequence[int] | np.ndarray,
     train_participants: Sequence[str] = config.TRAIN_PARTICIPANTS,
     test_participants: Sequence[str] = config.TEST_PARTICIPANTS,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Retourne les indices d'entraînement et de test par participant.
 
-    Lève ``TrainingError`` si un participant est inconnu du protocole, si les
-    ensembles se chevauchent ou si l'un des deux ensembles est vide.
-    """
     participant_array = np.asarray(participants).astype(str)
     labels = np.asarray(y)
     if participant_array.ndim != 1 or labels.ndim != 1:
@@ -149,7 +125,7 @@ def split_by_participant(
 
 
 def _validate_class_coverage(y: np.ndarray, indices: np.ndarray, split_name: str) -> None:
-    """Vérifie que les cinq classes sont représentées dans un sous-ensemble."""
+
     expected = set(range(len(config.CLASSES)))
     present = {int(label) for label in np.unique(y[indices]).tolist()}
     missing = sorted(expected - present)
@@ -164,16 +140,13 @@ def _validate_class_coverage(y: np.ndarray, indices: np.ndarray, split_name: str
         raise TrainingError(f"Labels inconnus dans l'ensemble {split_name} : {sorted(unexpected)}.")
 
 
-# ---------------------------------------------------------------------------
-# Construction et entraînement des modèles
-# ---------------------------------------------------------------------------
 def build_classifier(model_id: str) -> BaseEstimator:
-    """Instancie le classifieur non entraîné correspondant à M1, M2, M3 ou M4."""
+
     if model_id not in config.MODEL_SPECS:
         raise TrainingError(f"Modèle inconnu : {model_id!r} (attendu : M1, M2, M3 ou M4).")
     spec = config.MODEL_SPECS[model_id]
     classifier_type = str(spec["classifier_type"])
-    params = copy.deepcopy(dict(spec["classifier_params"]))  # type: ignore[arg-type]
+    params = copy.deepcopy(dict(spec["classifier_params"]))
     if classifier_type == "knn":
         return KNeighborsClassifier(**params)
     if classifier_type == "svm":
@@ -182,7 +155,7 @@ def build_classifier(model_id: str) -> BaseEstimator:
 
 
 def train_model(model_id: str, X_train: np.ndarray, y_train: np.ndarray) -> BaseEstimator:
-    """Entraîne un modèle sur les seules données d'entraînement fournies."""
+
     if model_id not in config.MODEL_SPECS:
         raise TrainingError(f"Modèle inconnu : {model_id!r}.")
     spec = config.MODEL_SPECS[model_id]
@@ -212,8 +185,6 @@ def _feature_params_for(feature_type: str) -> dict[str, Any]:
     if feature_type == "pixels":
         return {"normalization": "pixel / 255.0", "image_size": config.IMAGE_SIZE}
     if feature_type == "hog":
-        # Les tuples sont convertis en listes pour que les métadonnées en mémoire
-        # soient identiques à celles relues depuis le JSON.
         return {key: list(value) if isinstance(value, tuple) else value for key, value in config.HOG_PARAMS.items()}
     raise TrainingError(f"Type de caractéristiques inconnu : {feature_type!r}.")
 
@@ -226,7 +197,7 @@ def build_model_metadata(
     train_participants: Sequence[str] = config.TRAIN_PARTICIPANTS,
     test_participants: Sequence[str] = config.TEST_PARTICIPANTS,
 ) -> dict[str, Any]:
-    """Construit les métadonnées complètes à sauvegarder avec un modèle."""
+
     if model_id not in config.MODEL_SPECS:
         raise TrainingError(f"Modèle inconnu : {model_id!r}.")
     spec = config.MODEL_SPECS[model_id]
@@ -252,7 +223,7 @@ def build_model_metadata(
         "feature_params": _feature_params_for(feature_type),
         "feature_dim": int(feature_dimension(feature_type)),
         "classifier_type": str(spec["classifier_type"]),
-        "classifier_params": copy.deepcopy(dict(spec["classifier_params"])),  # type: ignore[arg-type]
+        "classifier_params": copy.deepcopy(dict(spec["classifier_params"])),
         "classes": list(config.CLASSES),
         "training_date": datetime.now(UTC).isoformat(timespec="seconds"),
         "training_participants": selected_training,
@@ -288,11 +259,7 @@ def train_all_models(
     train_participants: Sequence[str] = config.TRAIN_PARTICIPANTS,
     test_participants: Sequence[str] = config.TEST_PARTICIPANTS,
 ) -> dict[str, dict[str, Any]]:
-    """Entraîne M1 à M4 sur les participants 01+02 et sauvegarde modèles et métadonnées.
 
-    M4 est copié vers ``final_model.joblib`` / ``final_model.json`` : ce choix
-    est fixé à l'avance, aucune comparaison sur le participant de test n'intervient.
-    """
     output_dir = Path(models_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
 
@@ -347,9 +314,6 @@ def train_all_models(
     return results
 
 
-# ---------------------------------------------------------------------------
-# Chargement et prédiction (réutilisés par evaluate.py et app.py)
-# ---------------------------------------------------------------------------
 @opik_tracker.traced(
     "model.load",
     metadata_fn=_load_model_trace_metadata,
@@ -359,7 +323,7 @@ def load_model_with_metadata(
     model_path: str | Path,
     metadata_path: str | Path | None = None,
 ) -> tuple[BaseEstimator, dict[str, Any]]:
-    """Charge un modèle Joblib et ses métadonnées JSON en vérifiant leur cohérence."""
+
     model_file = Path(model_path)
     metadata_file = Path(metadata_path) if metadata_path is not None else model_file.with_suffix(".json")
     if not model_file.is_file():
@@ -368,7 +332,7 @@ def load_model_with_metadata(
         raise TrainingError(f"Métadonnées du modèle introuvables : {metadata_file}")
     try:
         estimator = joblib.load(model_file)
-    except Exception as exc:  # joblib peut lever diverses exceptions selon le fichier
+    except Exception as exc:
         raise TrainingError(f"Chargement du modèle impossible ({model_file}) : {exc}") from exc
     try:
         metadata = json.loads(metadata_file.read_text(encoding="utf-8"))
@@ -409,13 +373,7 @@ def predict_gesture(
     *,
     expected_class: str | None = None,
 ) -> str:
-    """Extrait les caractéristiques puis prédit le geste avec le modèle fourni.
 
-    Cette fonction unique est utilisée par l'évaluation et par l'application
-    temps réel afin de garantir exactement la même chaîne inférence.
-    ``expected_class`` sert uniquement au traçage optionnel de la classe
-    attendue et n'influence jamais la prédiction.
-    """
     feature_type = str(metadata["feature_type"])
     classes = list(metadata["classes"])
     features = extract_feature_vector(silhouette, feature_type)
@@ -431,21 +389,13 @@ def predict_gesture(
     raise TrainingError(f"Prédiction inconnue : {prediction!r}.")
 
 
-# ---------------------------------------------------------------------------
-# Cache de caractéristiques vérifié par empreinte du dataset
-# ---------------------------------------------------------------------------
 def load_or_build_feature_bundle(
     dataset_dir: str | Path = config.DATASET_DIR,
     features_dir: str | Path = config.FEATURES_DIR,
     *,
     rebuild: bool = False,
 ) -> tuple[FeatureBundle, str]:
-    """Recharge les matrices si elles sont à jour, sinon les reconstruit et les sauvegarde.
 
-    Retourne ``(bundle, origine)`` avec ``origine`` valant ``'cache'`` ou
-    ``'reconstruit'``. L'empreinte SHA-256 du dataset garantit qu'aucune
-    matrice obsolète n'est utilisée.
-    """
     records = discover_samples(dataset_dir)
     fingerprint = compute_dataset_fingerprint(records)
     if not rebuild:
@@ -460,9 +410,6 @@ def load_or_build_feature_bundle(
     return bundle, "reconstruit"
 
 
-# ---------------------------------------------------------------------------
-# Interface en ligne de commande
-# ---------------------------------------------------------------------------
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=(
@@ -487,7 +434,7 @@ def _build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """Point d'entrée CLI de l'entraînement."""
+
     args = _build_parser().parse_args(argv)
     try:
         bundle, origin = load_or_build_feature_bundle(args.dataset, args.features_dir, rebuild=args.rebuild_features)

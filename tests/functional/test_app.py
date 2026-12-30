@@ -1,5 +1,3 @@
-"""Tests unitaires de app.py (stabilisation 5/3, commandes, moteur, FPS, interface)."""
-
 from __future__ import annotations
 
 from datetime import datetime
@@ -14,8 +12,6 @@ import preprocessing as pp
 
 
 class FakePredictor:
-    """Faux prédicteur déterministe qui enregistre ses appels."""
-
     def __init__(self, predictions: list[str]) -> None:
         self._predictions = iter(predictions)
         self.calls: list[tuple[object, dict[str, object], np.ndarray]] = []
@@ -42,9 +38,6 @@ def _make_recognizer(predictions: list[str]) -> tuple[app.RealtimeRecognizer, Fa
     return recognizer, fake, model
 
 
-# ---------------------------------------------------------------------------
-# GestureStabilizer : deque de 5 + Counter, confirmation si >= 3 voix
-# ---------------------------------------------------------------------------
 def test_stabilizer_waits_for_five_predictions_then_confirms_majority():
     stabilizer = app.GestureStabilizer()
     assert stabilizer.window_size == config.STABILIZATION_WINDOW == 5
@@ -76,11 +69,8 @@ def test_stabilizer_returns_none_without_majority_and_slides_window():
     stabilizer = app.GestureStabilizer()
     sequence = ["fist", "fist", "open_hand", "open_hand", "thumbs_up", "thumbs_up", "thumbs_up"]
     results = [stabilizer.update(label) for label in sequence]
-    # 2/2/1 : aucune classe n'atteint 3 voix -> pas de confirmation
     assert results[:5] == [None, None, None, None, None]
-    # après glissement : [fist, open_hand, open_hand, thumbs_up, thumbs_up] -> 2/2/1
     assert results[5] is None
-    # puis [open_hand, open_hand, thumbs_up, thumbs_up, thumbs_up] -> thumbs_up (3)
     assert results[6] == "thumbs_up"
     assert stabilizer.history == ("open_hand", "open_hand", "thumbs_up", "thumbs_up", "thumbs_up")
 
@@ -92,14 +82,14 @@ def test_stabilizer_reset_clears_history_and_keeps_configuration():
     assert stabilizer.ready is True and stabilizer.sample_count == 5
     stabilizer.reset()
     assert stabilizer.history == () and stabilizer.sample_count == 0 and stabilizer.ready is False
-    assert stabilizer.update("fist") is None  # il faut à nouveau 5 prédictions
+    assert stabilizer.update("fist") is None
 
 
 def test_stabilizer_validates_parameters():
     with pytest.raises(ValueError):
         app.GestureStabilizer(window_size=0)
     with pytest.raises(ValueError):
-        app.GestureStabilizer(window_size=True)  # type: ignore[arg-type]
+        app.GestureStabilizer(window_size=True)
     with pytest.raises(ValueError):
         app.GestureStabilizer(min_votes=0)
     with pytest.raises(ValueError):
@@ -108,17 +98,15 @@ def test_stabilizer_validates_parameters():
     assert [custom.update("fist"), custom.update("fist"), custom.update("open_hand")] == [None, None, "fist"]
 
 
-# ---------------------------------------------------------------------------
-# GestureCommander : déclenchement unique puis réarmement
-# ---------------------------------------------------------------------------
 def test_commander_triggers_once_per_gesture_and_rearms_after_hand_loss():
-    fixed_clock = lambda: datetime(2026, 1, 2, 3, 4, 5)  # noqa: E731
+    def fixed_clock() -> datetime:
+        return datetime(2026, 1, 2, 3, 4, 5)
+
     commander = app.GestureCommander(clock=fixed_clock)
     assert commander.active_gesture is None
     assert commander.last_event is None
     assert commander.history == ()
     assert commander.total_triggers == 0
-    # stabilisation en cours : None est ignoré
     assert commander.on_confirmed_gesture(None) is None
     assert commander.total_triggers == 0
 
@@ -127,27 +115,22 @@ def test_commander_triggers_once_per_gesture_and_rearms_after_hand_loss():
     assert commander.active_gesture == "one_finger"
     assert commander.last_event == first
     assert commander.total_triggers == 1
-    # même geste confirmé à nouveau : aucun nouveau déclenchement
     assert commander.on_confirmed_gesture("one_finger") is None
     assert commander.on_confirmed_gesture("one_finger") is None
     assert commander.total_triggers == 1
 
-    # un geste différent déclenche sa propre commande
     second = commander.on_confirmed_gesture("open_hand")
     assert second is not None and second.command == "Lecture"
     assert commander.total_triggers == 2
     assert commander.active_gesture == "open_hand"
 
-    # retrait de la main : réarmement, historique et dernière commande conservés
     commander.on_hand_lost()
     assert commander.active_gesture is None
     assert commander.last_event == second
     assert commander.total_triggers == 2
-    # après retrait, le même geste peut redéclencher sa commande
     third = commander.on_confirmed_gesture("one_finger")
     assert third is not None and third.command == "Sélectionner"
     assert commander.total_triggers == 3
-    # réarmement explicite puis nouveau déclenchement
     commander.rearm()
     fourth = commander.on_confirmed_gesture("open_hand")
     assert fourth is not None and fourth.command == "Lecture"
@@ -183,9 +166,6 @@ def test_commander_validates_inputs():
         commander.on_confirmed_gesture("geste_inconnu")
 
 
-# ---------------------------------------------------------------------------
-# RealtimeRecognizer : aucune classification sans main, commandes uniques
-# ---------------------------------------------------------------------------
 def test_recognizer_confirms_on_fifth_prediction_and_fires_command_once():
     recognizer, fake, model = _make_recognizer(["two_fingers"] * 7)
     silhouette = _silhouette()
@@ -206,11 +186,9 @@ def test_recognizer_confirms_on_fifth_prediction_and_fires_command_once():
     assert confirmed.command_event.gesture == "two_fingers"
     assert confirmed.stabilizer_count == 5
     assert len(fake.calls) == 5
-    # le prédicteur reçoit bien le modèle, les métadonnées et la silhouette
     assert fake.calls[0][0] is model and fake.calls[0][1] == {"feature_type": "hog", "classes": list(config.CLASSES)}
     assert np.array_equal(fake.calls[0][2], silhouette)
 
-    # prédictions suivantes : le geste reste confirmé mais la commande n'est plus déclenchée
     for _ in range(2):
         extra = recognizer.process(silhouette)
         assert extra.confirmed_gesture == "two_fingers"
@@ -231,12 +209,11 @@ def test_recognizer_no_hand_never_calls_predictor_and_resets_history():
     assert lost.hand_detected is False
     assert lost.raw_gesture is None and lost.confirmed_gesture is None and lost.command_event is None
     assert lost.stabilizer_count == 0 and lost.stabilizer_window == 5
-    assert len(fake.calls) == 3  # aucun appel au classificateur sans main
+    assert len(fake.calls) == 3
     assert recognizer.stabilizer.history == ()
     assert recognizer.commander.active_gesture is None
     assert recognizer.commander.total_triggers == 0
 
-    # après le retrait, il faut de nouveau 5 prédictions pour confirmer
     for _ in range(4):
         assert recognizer.process(silhouette).confirmed_gesture is None
         assert recognizer.commander.total_triggers == 0
@@ -254,17 +231,14 @@ def test_recognizer_hand_loss_rearms_same_gesture_for_new_trigger():
         outcome = recognizer.process(silhouette)
     assert outcome.command_event is not None and recognizer.commander.total_triggers == 1
 
-    # même sans retrait de main, les prédictions suivantes ne redéclenchent rien
     for _ in range(2):
         assert recognizer.process(silhouette).command_event is None
     assert recognizer.commander.total_triggers == 1
 
-    # retrait de la main -> commande réarmée
     assert recognizer.process(None).hand_detected is False
     assert recognizer.commander.active_gesture is None
-    assert recognizer.commander.last_event is not None  # conservé pour l'affichage
+    assert recognizer.commander.last_event is not None
 
-    # nouvelle apparition du même geste : nouvelle confirmation et nouveau déclenchement
     for _ in range(4):
         assert recognizer.process(silhouette).command_event is None
     re_triggered = recognizer.process(silhouette)
@@ -327,7 +301,7 @@ def test_recognizer_rejects_unknown_prediction_or_incomplete_metadata():
     recognizer, _, _ = _make_recognizer(["geste_inconnu"])
     with pytest.raises(ValueError, match="hors des classes"):
         recognizer.process(_silhouette())
-    assert recognizer.stabilizer.sample_count == 0  # rien n'a été ajouté à l'historique
+    assert recognizer.stabilizer.sample_count == 0
 
     with pytest.raises(ValueError):
         app.RealtimeRecognizer(object(), {"feature_type": "hog"})
@@ -335,16 +309,12 @@ def test_recognizer_rejects_unknown_prediction_or_incomplete_metadata():
         app.RealtimeRecognizer(object(), {"classes": list(config.CLASSES)})
 
 
-# ---------------------------------------------------------------------------
-# FpsMeter
-# ---------------------------------------------------------------------------
 def test_fps_meter_sliding_window_and_reset():
     meter = app.FpsMeter(window=4)
     assert meter.tick(0.0) == 0.0
     assert meter.tick(0.5) == pytest.approx(2.0)
     assert meter.tick(1.0) == pytest.approx(2.0)
     assert meter.tick(1.5) == pytest.approx(2.0)
-    # la fenêtre glisse : [0.5, 1.0, 1.5, 2.5] -> 3 intervalles / 2.0 s
     assert meter.tick(2.5) == pytest.approx(1.5)
     meter.reset()
     assert meter.tick(10.0) == 0.0
@@ -354,18 +324,15 @@ def test_fps_meter_rejects_invalid_window_and_time_regression():
     with pytest.raises(ValueError):
         app.FpsMeter(window=1)
     with pytest.raises(ValueError):
-        app.FpsMeter(window=True)  # type: ignore[arg-type]
+        app.FpsMeter(window=True)
     meter = app.FpsMeter(window=5)
     meter.tick(2.0)
     with pytest.raises(ValueError):
-        meter.tick(1.5)  # horodatage antérieur refusé
-    assert meter.tick(2.0) == 0.0  # même instant : pas de régression, FPS nul
-    assert meter.tick(2.5) == pytest.approx(4.0)  # (3 - 1) intervalles / 0.5 s
+        meter.tick(1.5)
+    assert meter.tick(2.0) == 0.0
+    assert meter.tick(2.5) == pytest.approx(4.0)
 
 
-# ---------------------------------------------------------------------------
-# Panneaux OpenCV et tableau de bord
-# ---------------------------------------------------------------------------
 def _outcome(**overrides: object) -> app.RecognitionOutcome:
     defaults: dict[str, object] = {
         "hand_detected": True,
@@ -376,7 +343,7 @@ def _outcome(**overrides: object) -> app.RecognitionOutcome:
         "stabilizer_window": 5,
     }
     defaults.update(overrides)
-    return app.RecognitionOutcome(**defaults)  # type: ignore[arg-type]
+    return app.RecognitionOutcome(**defaults)
 
 
 def test_status_panel_shapes_and_distinct_system_states(calibrated_background, empty_roi):
@@ -463,12 +430,9 @@ def test_compose_dashboard_layout_and_validation():
     with pytest.raises(ValueError):
         app.compose_dashboard(annotated.astype(np.float32), stage, status, commands)
     with pytest.raises(ValueError):
-        app.compose_dashboard("pas une image", stage, status, commands)  # type: ignore[arg-type]
+        app.compose_dashboard("pas une image", stage, status, commands)
 
 
-# ---------------------------------------------------------------------------
-# CLI et absence de modèle / webcam
-# ---------------------------------------------------------------------------
 def test_app_cli_reports_missing_model_before_opening_camera(tmp_path, capsys):
     assert app.main(["--metadata", str(tmp_path / "final_model.json")]) == 2
     assert "--model" in capsys.readouterr().err

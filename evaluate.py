@@ -1,18 +1,3 @@
-"""Évaluation comparative des quatre modèles sur le participant de test réservé.
-
-Pour M1 à M4, sur exactement le même ensemble de test (participant_03) :
-* accuracy, précision macro, rappel macro, F1-score macro ;
-* temps moyen d'inférence par image, extraction des caractéristiques ET
-  prédiction incluses (mêmes conditions : images chargées, un appel de
-  préchauffage non chronométré par modèle, même ordre) ;
-* matrices de confusion (figure PNG + CSV), rapports de classification ;
-* tableau comparatif (CSV + Markdown + JSON), graphiques comparatifs ;
-* exemples de silhouettes mal classées et résumé d'analyse factuel.
-
-Toutes les valeurs enregistrées sont calculées à partir des modèles réellement
-entraînés et des images réelles du dataset ; aucun résultat n'est simulé.
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -30,24 +15,24 @@ from typing import Any
 import matplotlib
 
 matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-import numpy as np  # noqa: E402
-from sklearn.metrics import (  # noqa: E402
+import matplotlib.pyplot as plt
+import numpy as np
+from sklearn.metrics import (
     accuracy_score,
     classification_report,
     confusion_matrix,
     precision_recall_fscore_support,
 )
 
-import config  # noqa: E402
-from features import (  # noqa: E402
+import config
+from features import (
     FeatureError,
     discover_samples,
     load_silhouette,
 )
-from tracking import opik_tracker  # noqa: E402
-from tracking.comet_tracker import log_evaluation_run  # noqa: E402
-from train import TrainingError, load_model_with_metadata, predict_gesture  # noqa: E402
+from tracking import opik_tracker
+from tracking.comet_tracker import log_evaluation_run
+from train import TrainingError, load_model_with_metadata, predict_gesture
 
 
 def _evaluate_single_model_trace_metadata(
@@ -106,18 +91,18 @@ def _evaluate_models_trace_metadata(*args: object, **kwargs: object) -> dict[str
     return {
         "models": list(config.MODEL_IDS),
         "final_model": config.FINAL_MODEL_ID,
-        "models_dir": Path(models_dir).name,  # type: ignore[arg-type]
-        "dataset_dir": Path(dataset_dir).name,  # type: ignore[arg-type]
-        "output_dir": Path(output_dir).name,  # type: ignore[arg-type]
-        "test_participants": list(test_participants),  # type: ignore[arg-type]
-        "classes": list(classes),  # type: ignore[arg-type]
+        "models_dir": Path(models_dir).name,
+        "dataset_dir": Path(dataset_dir).name,
+        "output_dir": Path(output_dir).name,
+        "test_participants": list(test_participants),
+        "classes": list(classes),
     }
 
 
 def _evaluate_models_trace_output(result: object, *args: object, **kwargs: object) -> dict[str, object]:
-    results = result.results  # type: ignore[attr-defined]
+    results = result.results
     return {
-        "written_files": len(result.written_files),  # type: ignore[attr-defined]
+        "written_files": len(result.written_files),
         "models": {
             model_id: {
                 "accuracy": entry["accuracy"],
@@ -129,22 +114,17 @@ def _evaluate_models_trace_output(result: object, *args: object, **kwargs: objec
 
 
 class EvaluationError(RuntimeError):
-    """Erreur de protocole ou de données pendant l'évaluation."""
+    pass
 
 
 @dataclass
 class EvaluationArtifacts:
-    """Résultats et fichiers produits par l'évaluation."""
-
     results: dict[str, dict[str, Any]]
     output_dir: Path
     written_files: list[Path]
     summary_markdown: str
 
 
-# ---------------------------------------------------------------------------
-# Évaluation d'un modèle
-# ---------------------------------------------------------------------------
 def _validate_model_metadata(model_id: str, metadata: dict[str, Any], test_participants: set[str]) -> None:
     if metadata.get("model_id") != model_id:
         raise EvaluationError(f"Métadonnées incohérentes pour {model_id} : model_id = {metadata.get('model_id')!r}.")
@@ -186,16 +166,13 @@ def _evaluate_single_model(
     classes: Sequence[str],
     relative_paths: Sequence[str],
 ) -> dict[str, Any]:
-    """Calcule métriques, temps d'inférence et erreurs pour un modèle."""
+
     class_list = list(classes)
     class_to_index = {name: index for index, name in enumerate(class_list)}
     labels = list(range(len(class_list)))
     sample_count = len(silhouettes)
 
-    # Les prédictions unitaires sont regroupées dans le trace global d'évaluation
-    # afin de ne pas fausser le temps d'inférence mesuré ni saturer Opik.
     with opik_tracker.suppress_sync():
-        # Préchargement unique : un appel non chronométré pour stabiliser les caches.
         _ = predict_gesture(estimator, metadata, silhouettes[0])
 
         y_pred = np.zeros(sample_count, dtype=np.int64)
@@ -315,9 +292,6 @@ def _serializable_metrics(entry: dict[str, Any]) -> dict[str, Any]:
     return payload
 
 
-# ---------------------------------------------------------------------------
-# Tableau comparatif
-# ---------------------------------------------------------------------------
 def _representation_label(feature_type: str) -> str:
     return "Pixels bruts (4096)" if feature_type == "pixels" else "HOG (1764)"
 
@@ -334,7 +308,7 @@ def _short_label(model_id: str) -> str:
 
 
 def build_comparison_rows(results: dict[str, dict[str, Any]]) -> list[dict[str, Any]]:
-    """Construit les lignes du tableau comparatif dans l'ordre M1..M4."""
+
     rows: list[dict[str, Any]] = []
     for model_id in config.MODEL_IDS:
         entry = results[model_id]
@@ -356,7 +330,7 @@ def build_comparison_rows(results: dict[str, dict[str, Any]]) -> list[dict[str, 
 
 
 def build_comparison_markdown(rows: Sequence[dict[str, Any]]) -> str:
-    """Tableau Markdown comparatif des quatre modèles."""
+
     header = (
         "| Modèle | Représentation | Classificateur | Accuracy | Précision macro | "
         "Rappel macro | F1 macro | Temps moyen (ms/image) |\n"
@@ -402,9 +376,6 @@ def _write_comparison_csv(rows: Sequence[dict[str, Any]], path: Path) -> None:
             )
 
 
-# ---------------------------------------------------------------------------
-# Figures : matrices de confusion, graphiques, erreurs
-# ---------------------------------------------------------------------------
 def save_confusion_matrix_figure(
     matrix: np.ndarray,
     classes: Sequence[str],
@@ -412,7 +383,7 @@ def save_confusion_matrix_figure(
     model_name: str,
     output_path: Path,
 ) -> Path:
-    """Trace et sauvegarde la matrice de confusion (effectifs)."""
+
     output_path.parent.mkdir(parents=True, exist_ok=True)
     values = np.asarray(matrix)
     figure, axis = plt.subplots(figsize=(7.0, 5.8))
@@ -455,7 +426,7 @@ def save_comparison_metrics_chart(
     test_participants: Sequence[str],
     output_path: Path,
 ) -> Path:
-    """Graphique en barres groupées des quatre métriques pour M1..M4."""
+
     output_path.parent.mkdir(parents=True, exist_ok=True)
     metric_keys = ["accuracy", "macro_precision", "macro_recall", "macro_f1"]
     metric_labels = ["Accuracy", "Précision macro", "Rappel macro", "F1 macro"]
@@ -496,7 +467,7 @@ def save_inference_time_chart(
     results: dict[str, dict[str, Any]],
     output_path: Path,
 ) -> Path:
-    """Graphique du temps moyen d'inférence par image (extraction + prédiction)."""
+
     output_path.parent.mkdir(parents=True, exist_ok=True)
     model_ids = list(config.MODEL_IDS)
     values = [results[model_id]["mean_inference_time_ms"] for model_id in model_ids]
@@ -526,7 +497,7 @@ def save_inference_time_chart(
 
 
 def _select_error_examples(misclassified: Sequence[dict[str, Any]], max_examples: int) -> list[dict[str, Any]]:
-    """Sélectionne au plus ``max_examples`` erreurs en variant les paires (vrai, prédit)."""
+
     if max_examples <= 0 or not misclassified:
         return []
     groups: OrderedDict[tuple[str, str], list[dict[str, Any]]] = OrderedDict()
@@ -552,7 +523,7 @@ def save_misclassified_examples(
     output_path: Path,
     max_examples: int = 8,
 ) -> Path:
-    """Planche des silhouettes mal classées (vrai geste / geste prédit)."""
+
     output_path.parent.mkdir(parents=True, exist_ok=True)
     selected = _select_error_examples(misclassified, max_examples)
     if not selected:
@@ -596,9 +567,6 @@ def save_misclassified_examples(
     return output_path
 
 
-# ---------------------------------------------------------------------------
-# Résumé Markdown (analyse factuelle générée à partir des résultats réels)
-# ---------------------------------------------------------------------------
 def _build_evaluation_summary(
     results: dict[str, dict[str, Any]],
     comparison_markdown: str,
@@ -701,9 +669,6 @@ def _build_evaluation_summary(
     return "\n".join(lines)
 
 
-# ---------------------------------------------------------------------------
-# Orchestration complète
-# ---------------------------------------------------------------------------
 @opik_tracker.traced(
     "evaluation.evaluate_models",
     metadata_fn=_evaluate_models_trace_metadata,
@@ -717,7 +682,7 @@ def evaluate_models(
     test_participants: Sequence[str] = config.TEST_PARTICIPANTS,
     classes: Sequence[str] = config.CLASSES,
 ) -> EvaluationArtifacts:
-    """Évalue M1 à M4 sur le participant de test et écrit tous les livrables."""
+
     class_list = list(classes)
     if class_list != list(config.CLASSES):
         raise EvaluationError("Les classes d'évaluation doivent correspondre exactement à config.CLASSES.")
@@ -733,7 +698,6 @@ def evaluate_models(
     confusion_dir = output_path / "confusion_matrices"
     figures_dir = output_path / "figures"
 
-    # 1) Chargement et vérification des quatre modèles + du modèle final.
     loaded_models: dict[str, tuple[Any, dict[str, Any]]] = {}
     for model_id in config.MODEL_IDS:
         model_file, metadata_file = config.model_paths(model_id, models_path)
@@ -755,7 +719,6 @@ def evaluate_models(
         )
     _validate_model_metadata(config.FINAL_MODEL_ID, final_metadata, test_set)
 
-    # 2) Ensemble de test : participant_03 uniquement, même ordre pour tous les modèles.
     records = discover_samples(dataset_dir, class_list)
     test_records = [record for record in records if record.participant in test_set]
     present_participants = {record.participant for record in test_records}
@@ -783,7 +746,6 @@ def evaluate_models(
     for directory in (metrics_dir, confusion_dir, figures_dir):
         directory.mkdir(parents=True, exist_ok=True)
 
-    # 3) Évaluation des quatre modèles dans des conditions identiques.
     results: dict[str, dict[str, Any]] = {}
     for model_id in config.MODEL_IDS:
         estimator, metadata = loaded_models[model_id]
@@ -793,7 +755,6 @@ def evaluate_models(
     written: list[Path] = []
     generated_at = datetime.now(UTC).isoformat(timespec="seconds")
 
-    # 4) Livrables par modèle.
     for model_id in config.MODEL_IDS:
         entry = results[model_id]
         matrix = np.asarray(entry["confusion_matrix"])
@@ -841,7 +802,6 @@ def evaluate_models(
         )
         written.append(errors_figure_path)
 
-    # 5) Tableau comparatif et graphiques.
     rows = build_comparison_rows(results)
     comparison_markdown = build_comparison_markdown(rows)
     comparison_md_path = metrics_dir / "model_comparison.md"
@@ -860,7 +820,6 @@ def evaluate_models(
     save_inference_time_chart(results, time_chart_path)
     written.append(time_chart_path)
 
-    # 6) Résumé JSON complet et résumé Markdown.
     combined_payload = {
         "generated_at": generated_at,
         "protocol": {
@@ -899,9 +858,6 @@ def evaluate_models(
     )
 
 
-# ---------------------------------------------------------------------------
-# Interface en ligne de commande
-# ---------------------------------------------------------------------------
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description=(
@@ -916,7 +872,7 @@ def _build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """Point d'entrée CLI de l'évaluation comparative."""
+
     args = _build_parser().parse_args(argv)
     try:
         artifacts = evaluate_models(models_dir=args.models_dir, dataset_dir=args.dataset, output_dir=args.output_dir)

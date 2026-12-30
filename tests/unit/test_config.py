@@ -1,5 +1,3 @@
-"""Tests unitaires de config.py (chemins, classes, commandes, dimensions)."""
-
 from __future__ import annotations
 
 from pathlib import Path

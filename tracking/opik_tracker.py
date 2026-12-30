@@ -1,17 +1,3 @@
-"""Traçage optionnel des opérations de vision avec Opik.
-
-Le SDK ``opik`` est importé paresseusement et uniquement lorsqu'une clé est
-configurée et que ``OPIK_DISABLED`` n'est pas actif. Les opérations de
-prétraitement, d'extraction de caractéristiques, de chargement de modèle, de
-prédiction, d'évaluation et de reconnaissance complète sont instrumentées via
-des contextes légers qui ne journalisent jamais d'image brute.
-
-Pour la reconnaissance temps réel, ``record_recognition_async`` place
-uniquement des métadonnées dans une file bornée traitée par un thread daemon :
-l'appelant n'attend jamais le réseau et les événements sont abandonnés si la
-file est saturée.
-"""
-
 from __future__ import annotations
 
 import atexit
@@ -45,7 +31,7 @@ _cached_key: tuple[Any, ...] | None = None
 
 
 def error_info_from_exception(exc: BaseException) -> dict[str, str]:
-    """Construit un dictionnaire d'erreur compatible Opik sans objet non sérialisable."""
+
     return {
         "exception_type": type(exc).__name__,
         "message": str(exc)[:500],
@@ -54,8 +40,6 @@ def error_info_from_exception(exc: BaseException) -> dict[str, str]:
 
 
 class _NoopHandle:
-    """Handle inerte lorsque le traçage est désactivé ou indisponible."""
-
     def set_output(self, output: Any) -> None:
         return None
 
@@ -67,8 +51,6 @@ class _NoopHandle:
 
 
 class TrackHandle:
-    """Handle transmis aux fonctions instrumentées pour enrichir le span/trace."""
-
     def __init__(
         self,
         tracker: OpikTracker,
@@ -119,13 +101,11 @@ class TrackHandle:
             kwargs["error_info"] = sanitize(self._error_info)
         try:
             self._obj.end(**kwargs)
-        except Exception as exc:  # le suivi ne doit jamais casser l'opération tracée
+        except Exception as exc:
             self._tracker._warn_once("Clôture d'un élément Opik impossible", exc)
 
 
 class OpikTracker:
-    """Client Opik paresseux et défensif, avec file asynchrone pour le temps réel."""
-
     def __init__(self, settings: OpikSettings | None = None) -> None:
         self.settings = settings or get_opik_settings()
         self._client: Any | None = None
@@ -141,22 +121,22 @@ class OpikTracker:
 
     @property
     def configured(self) -> bool:
-        """Vrai si une clé est présente et que Opik n'est pas désactivé."""
+
         return self.settings.enabled
 
     @property
     def active(self) -> bool:
-        """Vrai si le client SDK a été initialisé avec succès."""
+
         return self._client is not None
 
     @property
     def error(self) -> str | None:
-        """Dernière erreur de suivi rencontrée, sans secret."""
+
         return self._last_error
 
     @property
     def dropped_events(self) -> int:
-        """Nombre d'événements temps réel abandonnés faute de place."""
+
         return self._dropped_events
 
     def _warn_once(self, message: str, exc: BaseException) -> None:
@@ -166,7 +146,7 @@ class OpikTracker:
             LOGGER.warning("%s : %s", message, self._last_error)
 
     def ensure_client(self) -> bool:
-        """Initialise le client Opik une seule fois ; retourne ``False`` si indisponible."""
+
         if not self.configured or self._failed:
             return False
         if self._client is not None:
@@ -297,7 +277,7 @@ class OpikTracker:
         tags: Sequence[str] | None = None,
         error_info: Mapping[str, Any] | None = None,
     ) -> bool:
-        """Met en file un événement de reconnaissance sans jamais attendre."""
+
         if not self.configured:
             return False
         event: dict[str, Any] = {
@@ -308,7 +288,7 @@ class OpikTracker:
         if error_info is not None:
             event["error_info"] = sanitize(dict(error_info))
         queue_ref, _ = self._ensure_worker()
-        assert queue_ref is not None  # noqa: S101 - invariant after _ensure_worker
+        assert queue_ref is not None
         try:
             queue_ref.put_nowait(event)
             return True
@@ -431,7 +411,7 @@ class OpikTracker:
             self._warn_once("Clôture du trace Opik temps réel impossible", exc)
 
     def flush(self, timeout: int = 2) -> bool:
-        """Vide le tampon Opik si un client existe ; ne lève jamais."""
+
         client = self._client
         if client is None:
             return False
@@ -444,7 +424,7 @@ class OpikTracker:
         return False
 
     def shutdown(self) -> None:
-        """Arrête le worker asynchrone et ferme le client sans bloquer durablement."""
+
         self._stop_event.set()
         queue_ref = self._queue
         worker = self._worker
@@ -473,7 +453,7 @@ def _coerce_duration_ms(value: Any, *, default: float | None) -> float | None:
 
 
 def get_tracker() -> OpikTracker:
-    """Retourne l'instance OpikTracker correspondant à l'environnement courant."""
+
     global _cached_tracker, _cached_key
     settings = get_opik_settings()
     key = (settings.api_key, settings.workspace, settings.project_name, settings.disabled)
@@ -487,7 +467,7 @@ def get_tracker() -> OpikTracker:
 
 
 def reset_tracker() -> None:
-    """Ferme et oublie le tracker courant (utile pour les tests et l'arrêt)."""
+
     global _cached_tracker, _cached_key
     with _tracker_lock:
         tracker = _cached_tracker
@@ -498,13 +478,13 @@ def reset_tracker() -> None:
 
 
 def is_enabled() -> bool:
-    """Vrai si Opik est configuré (sans initialiser le client réseau)."""
+
     return get_tracker().configured
 
 
 @contextmanager
 def suppress_sync() -> Iterator[None]:
-    """Désactive temporairement les traces synchrones dans le contexte courant."""
+
     token = _sync_suppressed.set(True)
     try:
         yield
@@ -520,7 +500,7 @@ def track_trace(
     metadata: Mapping[str, Any] | None = None,
     tags: Sequence[str] | None = None,
 ) -> Iterator[TrackHandle | _NoopHandle]:
-    """Crée un trace Opik racine, ou un handle inerte si Opik est inactif."""
+
     if _sync_suppressed.get():
         yield _NoopHandle()
         return
@@ -540,7 +520,7 @@ def track_span(
     metadata: Mapping[str, Any] | None = None,
     tags: Sequence[str] | None = None,
 ) -> Iterator[TrackHandle | _NoopHandle]:
-    """Crée un span sous le trace courant, ou un trace racine s'il n'y en a pas."""
+
     if _sync_suppressed.get():
         yield _NoopHandle()
         return
@@ -559,7 +539,7 @@ def record_recognition_async(
     tags: Sequence[str] | None = None,
     error_info: Mapping[str, Any] | None = None,
 ) -> bool:
-    """Met en file un trace de reconnaissance complète sans bloquer l'appelant."""
+
     tracker = get_tracker()
     if not tracker.configured:
         return False
@@ -567,7 +547,7 @@ def record_recognition_async(
 
 
 def flush(timeout: int = 2) -> bool:
-    """Vide le client Opik courant s'il existe."""
+
     return get_tracker().flush(timeout=timeout)
 
 
@@ -592,7 +572,6 @@ def traced(
     output_fn: Callable[..., Any] | None = None,
     tags: Sequence[str] | None = None,
 ) -> Callable[[Callable[..., Any]], Callable[..., Any]]:
-    """Décorateur non intrusif traçant une fonction réelle dans un span Opik."""
 
     def decorator(func: Callable[..., Any]) -> Callable[..., Any]:
         @functools.wraps(func)

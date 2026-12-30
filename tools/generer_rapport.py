@@ -1,14 +1,3 @@
-"""Génère reports/rapport_technique.docx à partir de reports/rapport_technique.md.
-
-Le script convertit un sous-ensemble Markdown (titres, paragraphes, listes,
-tableaux, blocs de code, citations) en un document Word mis en forme pour
-l'ENIAD Berkane. Les mentions « à compléter » sont surlignées en jaune afin
-d'être repérées facilement avant l'export PDF.
-
-Usage :
-    python tools/generer_rapport.py
-"""
-
 from __future__ import annotations
 
 import re
@@ -38,10 +27,6 @@ INLINE_RE = re.compile(r"(\*\*[^*]+\*\*|`[^`]+`|[àÀ]\s+compléter)")
 VERSION_DATE = "20/12/2026"
 
 
-# ---------------------------------------------------------------------------
-# Utilitaires XML bas niveau (trames, bordures, champs Word)
-# ---------------------------------------------------------------------------
-# Ordre impose par le schema WordprocessingML pour les elements enfants.
 PPR_ORDER = (
     "w:pStyle",
     "w:keepNext",
@@ -144,7 +129,7 @@ TCPR_ORDER = (
 
 
 def _insert_ordered(parent, child, order: tuple[str, ...]) -> None:
-    """Insère ``child`` dans ``parent`` en respectant l'ordre du schema OOXML."""
+
     tag_index = order.index(child.tag.replace("{http://schemas.openxmlformats.org/wordprocessingml/2006/main}", "w:"))
     successors = order[tag_index + 1 :]
     existing = parent.find(child.tag)
@@ -174,7 +159,7 @@ def shade_cell(cell, fill_hex: str) -> None:
 
 
 def set_paragraph_border(paragraph, side: str = "left", color: str = "1F3864", size: int = 18) -> None:
-    """Ajoute une bordure (gauche, bas, ...) à un paragraphe."""
+
     p_pr = paragraph._p.get_or_add_pPr()
     borders = p_pr.find(qn("w:pBdr"))
     if borders is None:
@@ -185,7 +170,6 @@ def set_paragraph_border(paragraph, side: str = "left", color: str = "1F3864", s
     border.set(qn("w:sz"), str(size))
     border.set(qn("w:space"), "6")
     border.set(qn("w:color"), color)
-    # Ordre des cotes dans pBdr : top, left, bottom, right, between, bar.
     side_order = ("top", "left", "bottom", "right", "between", "bar")
     successors = ["w:" + name for name in side_order[side_order.index(side) + 1 :]]
     successor = next((borders.find(qn(name)) for name in successors if borders.find(qn(name)) is not None), None)
@@ -196,7 +180,7 @@ def set_paragraph_border(paragraph, side: str = "left", color: str = "1F3864", s
 
 
 def set_repeat_header(row) -> None:
-    """Répète la ligne d'en-tête d'un tableau sur chaque page."""
+
     tr_pr = row._tr.get_or_add_trPr()
     header = OxmlElement("w:tblHeader")
     header.set(qn("w:val"), "true")
@@ -204,7 +188,6 @@ def set_repeat_header(row) -> None:
 
 
 def add_field(paragraph, field_name: str, color: RGBColor = GRAY, size: float = 8.5) -> None:
-    """Insère un champ Word simple (PAGE, NUMPAGES) dans un paragraphe."""
 
     def _run_with(element: OxmlElement) -> None:
         run = paragraph.add_run()
@@ -236,9 +219,6 @@ def add_field(paragraph, field_name: str, color: RGBColor = GRAY, size: float = 
     _run_with(end)
 
 
-# ---------------------------------------------------------------------------
-# Styles et mise en page
-# ---------------------------------------------------------------------------
 def configure_document(document: Document) -> None:
     section = document.sections[0]
     section.page_width = Cm(21.0)
@@ -290,7 +270,6 @@ def configure_document(document: Document) -> None:
         style.paragraph_format.alignment = WD_ALIGN_PARAGRAPH.LEFT
         style.paragraph_format.line_spacing = 1.0
 
-    # En-tête et pied de page des pages courantes (pas la page de garde).
     header = section.header
     header_paragraph = header.paragraphs[0]
     header_paragraph.alignment = WD_ALIGN_PARAGRAPH.RIGHT
@@ -316,9 +295,6 @@ def configure_document(document: Document) -> None:
     add_field(footer_paragraph, "NUMPAGES")
 
 
-# ---------------------------------------------------------------------------
-# Rendu du texte enrichi (gras, code, « à compléter » surligné)
-# ---------------------------------------------------------------------------
 def add_highlighted_run(paragraph, text: str, size: float | None, bold: bool = False, color: RGBColor | None = None):
     run = paragraph.add_run(text)
     run.font.highlight_color = WD_COLOR_INDEX.YELLOW
@@ -340,7 +316,7 @@ def add_inline_runs(
     color: RGBColor | None = None,
     italic: bool = False,
 ) -> None:
-    """Ajoute du texte Markdown inline (gras, code, placeholder surligné)."""
+
     for token in INLINE_RE.split(text):
         if not token:
             continue
@@ -391,9 +367,6 @@ def add_inline_runs(
             run.font.color.rgb = color
 
 
-# ---------------------------------------------------------------------------
-# Page de garde
-# ---------------------------------------------------------------------------
 def add_spacer(document: Document, points: float = 12) -> None:
     paragraph = document.add_paragraph()
     paragraph.paragraph_format.space_after = Pt(0)
@@ -516,9 +489,6 @@ def build_cover(document: Document) -> None:
     document.add_page_break()
 
 
-# ---------------------------------------------------------------------------
-# Blocs Markdown
-# ---------------------------------------------------------------------------
 def add_code_block(document: Document, lines: list[str]) -> None:
     paragraph = document.add_paragraph()
     paragraph.paragraph_format.left_indent = Cm(0.25)
@@ -648,7 +618,7 @@ def _is_special_start(line: str) -> bool:
 
 
 def render_markdown(document: Document, markdown_text: str) -> int:
-    """Rend le Markdown dans le document et retourne le nombre de tableaux."""
+
     lines = markdown_text.splitlines()
     start_index = next(
         (index for index, line in enumerate(lines) if line.startswith("## ")),
@@ -677,7 +647,7 @@ def render_markdown(document: Document, markdown_text: str) -> int:
             while index < total and not lines[index].strip().startswith("```"):
                 code_lines.append(lines[index].rstrip())
                 index += 1
-            index += 1  # fermeture
+            index += 1
             add_code_block(document, code_lines)
             continue
 

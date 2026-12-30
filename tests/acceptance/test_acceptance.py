@@ -1,10 +1,3 @@
-"""Test d'acceptation de bout en bout sur un mini-dataset synthétique temporaire.
-
-Le parcours reproduit le workflow réel sans toucher aux artefacts de production :
-données synthétiques dans ``tmp_path`` -> entraînement CLI -> évaluation CLI ->
-reconnaissance temps réel avec le modèle final et déclenchement des commandes.
-"""
-
 from __future__ import annotations
 
 import json
@@ -28,7 +21,6 @@ def test_full_pipeline_from_synthetic_dataset_to_realtime_commands(tmp_path, mon
     models_dir = tmp_path / "models"
     results_dir = tmp_path / "results"
 
-    # 1) Entraînement CLI réel (M1..M4 + final_model) sans suivi externe configuré.
     train_status = train.main(
         [
             "--dataset",
@@ -56,7 +48,6 @@ def test_full_pipeline_from_synthetic_dataset_to_realtime_commands(tmp_path, mon
     }
     assert {path.name for path in features_dir.iterdir()} == expected_feature_files
 
-    # 2) Évaluation CLI réelle sur le participant de test réservé.
     evaluation_status = evaluate.main(
         [
             "--models-dir",
@@ -95,7 +86,6 @@ def test_full_pipeline_from_synthetic_dataset_to_realtime_commands(tmp_path, mon
     assert len([path for path in (results_dir / "figures").iterdir() if path.is_file()]) == 6
     assert (results_dir / "metrics" / "evaluation_summary.md").is_file()
 
-    # 3) Reconnaissance temps réel avec le modèle final réellement entraîné.
     final_joblib, final_metadata = config.final_model_paths(models_dir)
     estimator, metadata = train.load_model_with_metadata(final_joblib, final_metadata)
     assert metadata["model_id"] == config.FINAL_MODEL_ID
@@ -132,5 +122,4 @@ def test_full_pipeline_from_synthetic_dataset_to_realtime_commands(tmp_path, mon
     assert re_triggered.command_event.command == config.GESTURE_COMMANDS[predicted]
     assert recognizer.commander.total_triggers == 2
 
-    # 4) Aucun artefact de suivi externe n'est créé sans clé ni configuration.
     assert not any(path.name.startswith((".comet", ".opik")) for path in tmp_path.iterdir())

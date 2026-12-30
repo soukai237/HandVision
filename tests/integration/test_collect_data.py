@@ -1,5 +1,3 @@
-"""Tests unitaires de collect_data.py (sessions, anti-doublon, validation du dataset)."""
-
 from __future__ import annotations
 
 import shutil
@@ -23,7 +21,7 @@ import preprocessing as pp
 
 @pytest.fixture(scope="module")
 def three_per_class_dataset(tmp_path_factory) -> Path:
-    """Mini-dataset synthétique conforme pour une cible de 3 images par classe (tmp uniquement)."""
+
     root = tmp_path_factory.mktemp("collect_base") / "dataset"
     return write_synthetic_dataset(root, samples_per_class=3)
 
@@ -46,7 +44,7 @@ def _pose(
 
 
 def _valid_result(label: int, variant: int) -> pp.SegmentationResult:
-    """Résultat de segmentation valide construit autour d'une silhouette synthétique 64 x 64."""
+
     silhouette = synthetic_silhouette(label, variant, 0)
     mask = np.zeros((300, 300), dtype=np.uint8)
     contour = np.array([[[100, 100]], [[180, 100]], [[180, 180]], [[100, 180]]], dtype=np.int32)
@@ -68,9 +66,6 @@ def _valid_result(label: int, variant: int) -> pp.SegmentationResult:
     return result
 
 
-# ---------------------------------------------------------------------------
-# Sessions, noms de fichiers, IoU
-# ---------------------------------------------------------------------------
 @pytest.mark.parametrize(
     ("raw", "expected"),
     [("s01", "s01"), (" S02 ", "s02"), ("s100", "s100"), ("S09", "s09")],
@@ -82,7 +77,7 @@ def test_validate_session_name_accepts_and_normalizes(raw, expected):
 @pytest.mark.parametrize("raw", ["", "s1", "session1", "01", "s-1", "s01a", "s 01", None, 1])
 def test_validate_session_name_rejects_invalid_values(raw):
     with pytest.raises(cd.CollectionError):
-        cd.validate_session_name(raw)  # type: ignore[arg-type]
+        cd.validate_session_name(raw)
 
 
 def test_next_session_name_and_session_counts(tmp_path):
@@ -97,7 +92,6 @@ def test_next_session_name_and_session_counts(tmp_path):
     for name in ("s01_0001.png", "s02_0003.png"):
         (fist_dir / name).write_bytes(b"png")
     (open_dir / "s02_0001.png").write_bytes(b"png")
-    # fichiers ignorés (nom non conforme)
     (fist_dir / "notes.png").write_bytes(b"png")
     (open_dir / "x_0001.png").write_bytes(b"png")
 
@@ -113,7 +107,7 @@ def test_binary_iou_and_near_duplicate_rules():
     disjoint = np.zeros((10, 10), dtype=np.uint8)
     disjoint[5:10, 5:10] = 255
     half_overlap = np.zeros((10, 10), dtype=np.uint8)
-    half_overlap[0:5, 2:7] = 255  # intersection 15, union 35
+    half_overlap[0:5, 2:7] = 255
 
     assert cd.binary_iou(a, identical) == 1.0
     assert cd.binary_iou(a, disjoint) == 0.0
@@ -123,7 +117,7 @@ def test_binary_iou_and_near_duplicate_rules():
     with pytest.raises(cd.CollectionError):
         cd.binary_iou(a, np.zeros((9, 10), dtype=np.uint8))
     with pytest.raises(cd.CollectionError):
-        cd.binary_iou(a, "pas un tableau")  # type: ignore[arg-type]
+        cd.binary_iou(a, "pas un tableau")
 
     assert cd.is_near_duplicate(a, [identical], 0.96) is True
     assert cd.is_near_duplicate(a, [disjoint, half_overlap], 0.96) is False
@@ -136,9 +130,6 @@ def test_binary_iou_and_near_duplicate_rules():
             cd.is_near_duplicate(a, [], bad_threshold)
 
 
-# ---------------------------------------------------------------------------
-# CollectionSession : refus des mauvaises segmentations et des quasi-doublons
-# ---------------------------------------------------------------------------
 @pytest.mark.parametrize(
     "overrides",
     [
@@ -169,7 +160,6 @@ def test_collection_session_refuses_bad_segmentation_near_duplicates_and_saves_v
     assert session.saved_count == 0 and session.remaining == 3 and session.target_reached is False
     assert session.recent_silhouettes == []
 
-    # aucune main / résultat absent : jamais enregistré
     none_outcome = session.attempt_save(None)
     assert none_outcome.saved is False and none_outcome.path is None
     assert "aucune main" in none_outcome.reasons[0]
@@ -178,7 +168,6 @@ def test_collection_session_refuses_bad_segmentation_near_duplicates_and_saves_v
     no_hand_outcome = session.attempt_save(no_hand)
     assert no_hand_outcome.saved is False and "aucune main" in no_hand_outcome.reasons[0]
 
-    # main coupée par le bord de la ROI : refusée
     clipped = _pose(calibrated_background, (22, 150), 1.0)
     clipped_outcome = session.attempt_save(clipped)
     assert clipped_outcome.saved is False and clipped_outcome.path is None
@@ -186,7 +175,6 @@ def test_collection_session_refuses_bad_segmentation_near_duplicates_and_saves_v
     assert list(session.target_dir.glob("*.png")) == []
     assert session.saved_count == 0
 
-    # première pose valide
     first = _pose(calibrated_background, (150, 150), 1.0)
     assert pp.validate_segmentation_quality(first) == []
     saved1 = session.attempt_save(first)
@@ -195,13 +183,11 @@ def test_collection_session_refuses_bad_segmentation_near_duplicates_and_saves_v
     assert np.array_equal(ft.load_silhouette(saved1.path), first.silhouette)
     assert session.saved_count == 1 and session.remaining == 2
 
-    # quasi-doublon successif (même pose) : refusé, aucun fichier écrit
     duplicate = session.attempt_save(first)
     assert duplicate.saved is False and duplicate.path is None
     assert "quasi-doublon" in duplicate.reasons
     assert sorted(path.name for path in session.target_dir.glob("*.png")) == ["s01_0001.png"]
 
-    # variations de forme (poses différentes) : acceptées, noms uniques
     second_result = _valid_result(0, 1)
     second = session.attempt_save(second_result)
     assert second.saved is True and second.path is not None and second.path.name == "s01_0002.png"
@@ -214,7 +200,7 @@ def test_collection_session_refuses_bad_segmentation_near_duplicates_and_saves_v
         "s01_0003.png",
     ]
     for path in session.target_dir.glob("*.png"):
-        silhouette = ft.load_silhouette(path)  # 64 x 64, binaire, non vide
+        silhouette = ft.load_silhouette(path)
         assert silhouette.shape == (64, 64)
 
 
@@ -227,20 +213,17 @@ def test_collection_session_resumes_numbering_and_reloads_history(tmp_path, cali
     pose_d = _valid_result(0, 4)
     assert session.attempt_save(pose_a).saved and session.attempt_save(pose_b).saved
 
-    # reprise de la même session : compteur et numérotation continuent
     resumed = cd.CollectionSession(root, "participant_01", "fist", "s01", target=4)
     assert resumed.saved_count == 2 and resumed.remaining == 2
     assert len(resumed.recent_silhouettes) == 2
-    # l'historique anti-doublon est rechargé : la pose A reste refusée
     refused = resumed.attempt_save(pose_a)
     assert refused.saved is False and "quasi-doublon" in refused.reasons
     third = resumed.attempt_save(pose_c)
     assert third.saved is True and third.path is not None and third.path.name == "s01_0003.png"
 
-    # nouvelle session pour le même geste : la cible tient compte de l'existant
     new_session = cd.CollectionSession(root, "participant_01", "fist", "s02", target=4)
     assert new_session.saved_count == 3 and new_session.session == "s02"
-    assert new_session.attempt_save(pose_a).saved is False  # quasi-doublon rechargé
+    assert new_session.attempt_save(pose_a).saved is False
     fourth = new_session.attempt_save(pose_d)
     assert fourth.saved is True and fourth.path is not None and fourth.path.name == "s02_0001.png"
     assert new_session.saved_count == 4 and new_session.target_reached is True
@@ -256,18 +239,14 @@ def test_collection_session_history_window_limits_duplicate_check(tmp_path, cali
     session = cd.CollectionSession(tmp_path / "dataset", "participant_01", "open_hand", "s01", target=5, history_size=1)
     pose_a = _valid_result(3, 0)
     pose_b = _valid_result(3, 1)
-    assert session.attempt_save(pose_b).saved is True  # la plus récente est conservée
+    assert session.attempt_save(pose_b).saved is True
     assert session.attempt_save(pose_a).saved is True
-    # une seule silhouette conservée (pose A) : pose B redevient acceptable
     again = session.attempt_save(pose_b)
     assert again.saved is True and again.path is not None and again.path.name == "s01_0003.png"
     assert len(session.recent_silhouettes) == 1
     assert np.array_equal(session.recent_silhouettes[0], pose_b.silhouette)
 
 
-# ---------------------------------------------------------------------------
-# Validation automatique du dataset
-# ---------------------------------------------------------------------------
 def test_validate_dataset_conform_report_and_summaries(three_per_class_dataset, capsys):
     report = cd.validate_dataset(three_per_class_dataset, target=3, min_sessions=2, count_tolerance=0)
 
@@ -309,7 +288,7 @@ def test_validate_dataset_missing_or_empty_root(tmp_path):
     with pytest.raises(cd.CollectionError):
         cd.validate_dataset(empty, target=0)
     with pytest.raises(cd.CollectionError):
-        cd.validate_dataset(empty, target=True)  # type: ignore[arg-type]
+        cd.validate_dataset(empty, target=True)
 
 
 def test_validate_dataset_reports_unknown_entries_and_missing_class(three_per_class_dataset, tmp_path):
@@ -328,7 +307,6 @@ def test_validate_dataset_reports_unknown_entries_and_missing_class(three_per_cl
     assert report.counts["participant_02"]["open_hand"] == 0
     assert "Participant incomplet : participant_02 (12/15 images)." in report.errors
     assert any("Deséquilibre des classes pour participant_02" in e and "open_hand=0" in e for e in report.errors)
-    # participant_01 et participant_03 restent complets
     assert not any("participant_01 (" in e for e in report.errors)
     assert not any("participant_03" in e for e in report.errors)
 
@@ -358,12 +336,10 @@ def test_validate_dataset_reports_file_level_anomalies(three_per_class_dataset, 
     assert expected_errors <= set(report.errors)
     assert len(report.errors) == 5
     assert report.total_images == 45 and report.valid_images == 41
-    # les compteurs par classe restent basés sur les fichiers présents
     assert report.counts["participant_01"] == {class_name: 3 for class_name in config.CLASSES}
 
 
 def test_validate_dataset_detects_exact_duplicates_imbalance_and_missing_sessions(three_per_class_dataset, tmp_path):
-    # Doublon exact (même contenu binaire dans la même classe)
     duplicates_root = _clone(three_per_class_dataset, tmp_path, "duplicates")
     source = duplicates_root / "participant_01" / "fist" / "s01_0001.png"
     target = duplicates_root / "participant_01" / "fist" / "s02_0002.png"
@@ -375,7 +351,6 @@ def test_validate_dataset_detects_exact_duplicates_imbalance_and_missing_session
         "(identique a participant_01/fist/s01_0001.png)." in report.errors
     )
 
-    # Déséquilibre + classe et participant incomplets
     imbalance_root = _clone(three_per_class_dataset, tmp_path, "imbalance")
     (imbalance_root / "participant_01" / "fist" / "s01_0003.png").unlink()
     report = cd.validate_dataset(imbalance_root, target=3, count_tolerance=0)
@@ -387,7 +362,6 @@ def test_validate_dataset_detects_exact_duplicates_imbalance_and_missing_session
     assert not any("Deséquilibre" in error for error in tolerant.errors)
     assert "Classe incomplete : participant_01/fist (2/3 images)." in tolerant.errors
 
-    # Sessions insuffisantes (une seule session s01 pour tout le monde)
     single_session = write_synthetic_dataset(tmp_path / "single_session", samples_per_class=3, session_cycle=False)
     report = cd.validate_dataset(single_session, target=3, min_sessions=2, count_tolerance=0)
     assert report.conforms is False
@@ -403,12 +377,12 @@ def test_validate_dataset_warns_on_consecutive_near_duplicate(three_per_class_da
     image = cv2.imread(str(first), cv2.IMREAD_GRAYSCALE)
     assert image is not None
     ys, xs = np.nonzero(image)
-    image[ys[0], xs[0]] = 0  # un seul pixel retiré : IoU > 0.98 mais pas doublon exact
+    image[ys[0], xs[0]] = 0
     assert cv2.imwrite(str(second), image)
 
     report = cd.validate_dataset(root, target=3, count_tolerance=0)
 
-    assert report.conforms is True  # un avertissement ne bloque pas
+    assert report.conforms is True
     assert len(report.warnings) == 1
     assert "Quasi-doublon successif (IoU >= 0.98)" in report.warnings[0]
     assert "participant_03/open_hand/s01_0001.png" in report.warnings[0]
@@ -418,9 +392,6 @@ def test_validate_dataset_warns_on_consecutive_near_duplicate(three_per_class_da
     assert "Avertissements (1) :" in summary
 
 
-# ---------------------------------------------------------------------------
-# Sélection interactive, panneaux et CLI
-# ---------------------------------------------------------------------------
 def test_prompts_validate_inputs_and_propose_defaults(monkeypatch, tmp_path, capsys):
     answers = iter(["9", "participant_02"])
     monkeypatch.setattr("builtins.input", lambda _prompt="": next(answers))
@@ -490,7 +461,6 @@ def test_collect_data_cli_check_and_invalid_session(tmp_path, capsys):
     captured = capsys.readouterr()
     assert exit_code == 2
     assert "Erreur" in captured.err and "session" in captured.err.lower()
-    # le dossier dataset n'a pas été créé par une commande invalide
     assert not (tmp_path / "absent" / "participant_01").exists()
 
 

@@ -1,10 +1,3 @@
-"""Petits utilitaires d'interface OpenCV partagés par l'application et la collecte.
-
-OpenCV ne gère pas nativement les accents avec ``cv2.putText`` : les textes
-affichés sont donc translittérés en ASCII (les documents et le rapport
-conservent, eux, les accents français).
-"""
-
 from __future__ import annotations
 
 import unicodedata
@@ -21,8 +14,6 @@ import config
 
 @dataclass(frozen=True)
 class TextLine:
-    """Une ligne de texte stylée pour un panneau d'information OpenCV."""
-
     text: str
     color: tuple[int, int, int] = (235, 235, 235)
     scale: float = 0.52
@@ -31,7 +22,7 @@ class TextLine:
 
 
 def to_ascii(text: str) -> str:
-    """Translittère un texte en ASCII pour un affichage fiable avec OpenCV."""
+
     normalized = unicodedata.normalize("NFKD", text)
     return normalized.encode("ascii", "ignore").decode("ascii")
 
@@ -44,7 +35,7 @@ def render_text_panel(
     padding: int = 14,
     border_color: tuple[int, int, int] = (72, 72, 72),
 ) -> np.ndarray:
-    """Dessine un panneau BGR contenant des lignes de texte (ASCII, anti-alias)."""
+
     if width < 20 or height < 20:
         raise ValueError("Dimensions de panneau trop petites.")
     panel = np.full((height, width, 3), background, dtype=np.uint8)
@@ -84,11 +75,7 @@ def render_text_panel(
 
 
 def save_png_unique(image: np.ndarray, prefix: str, directory: Path = config.SCREENSHOTS_DIR) -> Path:
-    """Sauvegarde une image réelle (capture) en PNG sous un nom unique.
 
-    Le fichier est nommé ``<prefix>_AAAAMMJJ_HHMMSS_mmm.png`` ; en cas de
-    collision, un suffixe numérique est ajouté. Retourne le chemin écrit.
-    """
     if not isinstance(image, np.ndarray) or image.size == 0:
         raise ValueError("Image à sauvegarder invalide ou vide.")
     directory = Path(directory)

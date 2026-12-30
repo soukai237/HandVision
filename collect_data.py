@@ -1,20 +1,3 @@
-"""Collecte interactive des silhouettes normalisées (64 x 64) pour le dataset.
-
-Fonctionnalités :
-* sélection interactive (ou par options) du participant, du geste et de la session ;
-* webcam 640 x 480, ROI 300 x 300, calibration de l'arrière-plan avec ``b`` ;
-* affichage de la ROI, de la différence, des masques avant/après morphologie,
-  du contour retenu et de la silhouette normalisée ;
-* enregistrement automatique (désactivable) ou manuel (``s`` / Espace) ;
-* refus systématique des segmentations incorrectes (aucune main, main coupée
-  par la ROI, silhouette anormale) et des quasi-doublons successifs ;
-* noms de fichiers uniques indiquant la session : ``s01_0001.png`` ;
-* contrôle automatique du dataset et résumé de collecte.
-
-Les images du dataset ne sont jamais générées artificiellement : seules les
-silhouettes réellement segmentées depuis la webcam sont écrites.
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -60,14 +43,11 @@ CYAN = (230, 210, 60)
 
 
 class CollectionError(ValueError):
-    """Erreur de paramétrage de la collecte."""
+    pass
 
 
-# ---------------------------------------------------------------------------
-# Noms de session, fichiers et quasi-doublons
-# ---------------------------------------------------------------------------
 def validate_session_name(session: str) -> str:
-    """Normalise et valide un nom de session (``s01``, ``s02``, ...)."""
+
     if not isinstance(session, str):
         raise CollectionError("Le nom de session doit être une chaîne de caractères.")
     normalized = session.strip().lower()
@@ -80,7 +60,7 @@ def validate_session_name(session: str) -> str:
 
 
 def next_session_name(dataset_dir: str | Path, participant: str) -> str:
-    """Propose le prochain nom de session pour un participant (s01, s02, ...)."""
+
     participant_dir = Path(dataset_dir) / participant
     highest = 0
     if participant_dir.is_dir():
@@ -92,7 +72,7 @@ def next_session_name(dataset_dir: str | Path, participant: str) -> str:
 
 
 def session_counts_for_participant(dataset_dir: str | Path, participant: str) -> dict[str, int]:
-    """Compte les images PNG par session pour un participant (toutes classes)."""
+
     participant_dir = Path(dataset_dir) / participant
     counts: dict[str, int] = {}
     if not participant_dir.is_dir():
@@ -106,7 +86,7 @@ def session_counts_for_participant(dataset_dir: str | Path, participant: str) ->
 
 
 def binary_iou(first: np.ndarray, second: np.ndarray) -> float:
-    """Intersection sur union (IoU) entre deux masques binaires de même taille."""
+
     if not isinstance(first, np.ndarray) or not isinstance(second, np.ndarray):
         raise CollectionError("Les silhouettes doivent être des tableaux NumPy.")
     if first.shape != second.shape:
@@ -125,19 +105,14 @@ def is_near_duplicate(
     recent_silhouettes: Sequence[np.ndarray],
     iou_threshold: float = config.NEAR_DUPLICATE_IOU,
 ) -> bool:
-    """Indique si ``candidate`` est quasi identique à une silhouette récente (IoU >= seuil)."""
+
     if not 0.0 < iou_threshold <= 1.0:
         raise CollectionError("Le seuil d'IoU doit être dans ]0, 1].")
     return any(binary_iou(candidate, previous) >= iou_threshold for previous in recent_silhouettes)
 
 
-# ---------------------------------------------------------------------------
-# Session de collecte (logique testable sans webcam)
-# ---------------------------------------------------------------------------
 @dataclass(frozen=True)
 class SaveOutcome:
-    """Résultat d'une tentative d'enregistrement d'une silhouette."""
-
     saved: bool
     path: Path | None
     message: str
@@ -145,8 +120,6 @@ class SaveOutcome:
 
 
 class CollectionSession:
-    """Gère les compteurs, les contrôles qualité et l'écriture des PNG d'une session."""
-
     def __init__(
         self,
         dataset_dir: str | Path,
@@ -200,22 +173,22 @@ class CollectionSession:
 
     @property
     def saved_count(self) -> int:
-        """Nombre total d'images déjà présentes dans le dossier du geste."""
+
         return self._saved_count
 
     @property
     def remaining(self) -> int:
-        """Nombre d'images encore nécessaires pour atteindre la cible."""
+
         return max(0, self.target - self._saved_count)
 
     @property
     def target_reached(self) -> bool:
-        """Vrai si la cible est atteinte ou dépassée pour ce geste."""
+
         return self._saved_count >= self.target
 
     @property
     def recent_silhouettes(self) -> list[np.ndarray]:
-        """Copie de l'historique des dernières silhouettes enregistrées."""
+
         return [silhouette.copy() for silhouette in self._recent]
 
     def _next_path(self) -> Path:
@@ -227,10 +200,7 @@ class CollectionSession:
             self._next_sequence += 1
 
     def attempt_save(self, result: SegmentationResult | None) -> SaveOutcome:
-        """Contrôle puis enregistre la silhouette si et seulement si elle est valide.
 
-        Une segmentation incorrecte ou un quasi-doublon n'est jamais écrit.
-        """
         if result is None:
             return SaveOutcome(False, None, "Refuse : aucune main detectee.", ("aucune main detectee",))
 
@@ -244,7 +214,7 @@ class CollectionSession:
                 reasons,
             )
 
-        assert result.silhouette is not None  # garanti par validate_segmentation_quality
+        assert result.silhouette is not None
         silhouette = result.silhouette
         if is_near_duplicate(silhouette, list(self._recent), self.near_duplicate_threshold):
             return SaveOutcome(
@@ -269,13 +239,8 @@ class CollectionSession:
         )
 
 
-# ---------------------------------------------------------------------------
-# Vérification automatique du dataset
-# ---------------------------------------------------------------------------
 @dataclass
 class DatasetReport:
-    """Résultat du contrôle automatique du dataset."""
-
     dataset_dir: Path
     counts: dict[str, dict[str, int]]
     sessions_by_participant: dict[str, list[str]]
@@ -292,7 +257,7 @@ class DatasetReport:
 
     @property
     def conforms(self) -> bool:
-        """Vrai si aucune erreur bloquante n'a été relevée."""
+
         return not self.errors
 
 
@@ -306,11 +271,7 @@ def validate_dataset(
     count_tolerance: int = config.CLASS_COUNT_TOLERANCE,
     expected_size: tuple[int, int] = (config.IMAGE_SIZE, config.IMAGE_SIZE),
 ) -> DatasetReport:
-    """Contrôle complétude, lisibilité, dimensions, binarité, doublons, équilibre et sessions.
 
-    Les erreurs rendent le dataset non conforme ; les avertissements (ex. :
-    quasi-doublons successifs) sont signalés sans bloquer.
-    """
     if isinstance(target, bool) or not isinstance(target, int) or target <= 0:
         raise CollectionError("La cible par classe doit être un entier positif.")
     root = Path(dataset_dir)
@@ -454,7 +415,7 @@ def validate_dataset(
 
 
 def format_dataset_summary(report: DatasetReport) -> str:
-    """Met en forme le résumé de collecte et les résultats des contrôles automatiques."""
+
     status = "CONFORME" if report.conforms else "NON CONFORME"
     lines = [
         "=== Resume du dataset ===",
@@ -486,7 +447,7 @@ def format_collection_overview(
     dataset_dir: str | Path = config.DATASET_DIR,
     target: int = config.TARGET_IMAGES_PER_GESTURE,
 ) -> str:
-    """Aperçu léger (sans lecture d'images) de l'état de la collecte par participant."""
+
     root = Path(dataset_dir)
     lines = [f"Etat de la collecte dans {root} :"]
     for participant in config.PARTICIPANTS:
@@ -505,11 +466,8 @@ def format_collection_overview(
     return "\n".join(lines)
 
 
-# ---------------------------------------------------------------------------
-# Sélection interactive
-# ---------------------------------------------------------------------------
 def prompt_participant() -> str:
-    """Demande le participant (1 à 3 ou participant_XX) au clavier."""
+
     print("Participants disponibles :")
     for index, participant in enumerate(config.PARTICIPANTS, start=1):
         print(f"  {index}. {participant}")
@@ -523,7 +481,7 @@ def prompt_participant() -> str:
 
 
 def prompt_gesture() -> str:
-    """Demande le geste (numéro ou nom) au clavier."""
+
     print("Gestes disponibles :")
     for index, gesture in enumerate(config.CLASSES, start=1):
         print(f"  {index}. {gesture} ({config.GESTURE_COMMANDS[gesture]})")
@@ -537,7 +495,7 @@ def prompt_gesture() -> str:
 
 
 def prompt_session(dataset_dir: str | Path, participant: str) -> str:
-    """Propose la prochaine session et permet d'en saisir une autre."""
+
     default = next_session_name(dataset_dir, participant)
     existing = session_counts_for_participant(dataset_dir, participant)
     if existing:
@@ -557,9 +515,6 @@ def prompt_session(dataset_dir: str | Path, participant: str) -> str:
             print(f"  {exc}")
 
 
-# ---------------------------------------------------------------------------
-# Boucle de collecte avec webcam
-# ---------------------------------------------------------------------------
 def _collection_left_panel(
     session: CollectionSession,
     feedback: str,
@@ -637,7 +592,7 @@ def run_collection(
     target: int = config.TARGET_IMAGES_PER_GESTURE,
     screenshots_dir: str | Path = config.SCREENSHOTS_DIR,
 ) -> int:
-    """Lance la collecte webcam interactive pour un participant, un geste et une session."""
+
     base_dir = Path(dataset_dir)
     session = CollectionSession(base_dir, participant, gesture, session_name, target=target)
     capture = open_camera(camera_index)
@@ -790,7 +745,7 @@ def _collection_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    """Point d'entrée CLI de la collecte et de la vérification du dataset."""
+
     args = _collection_parser().parse_args(argv)
 
     if args.check:

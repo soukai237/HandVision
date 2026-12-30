@@ -1,5 +1,3 @@
-"""Tests unitaires de la configuration de suivi (variables d'environnement)."""
-
 from __future__ import annotations
 
 import pytest

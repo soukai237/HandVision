@@ -1,5 +1,3 @@
-"""Tests unitaires de train.py (séparation stricte, modèles, métadonnées, cache)."""
-
 from __future__ import annotations
 
 import json
@@ -40,9 +38,6 @@ def _predict_all_models(models_dir: Path, bundle: ft.FeatureBundle) -> dict[str,
     return predictions
 
 
-# ---------------------------------------------------------------------------
-# Séparation stricte par participant
-# ---------------------------------------------------------------------------
 def test_split_by_participant_uses_only_01_02_for_train_and_03_for_test():
     participants = np.array(
         [
@@ -87,9 +82,6 @@ def test_split_by_participant_rejects_unknown_overlap_and_misaligned_data():
         train.split_by_participant(np.array(["participant_01", "participant_03"]), np.zeros(2), train_participants=())
 
 
-# ---------------------------------------------------------------------------
-# Construction et entraînement d'un modèle
-# ---------------------------------------------------------------------------
 def test_model_specs_match_required_fixed_parameters():
     assert config.MODEL_IDS == ("M1", "M2", "M3", "M4")
     assert config.FINAL_MODEL_ID == "M4"
@@ -119,7 +111,6 @@ def test_model_specs_match_required_fixed_parameters():
 
 def test_train_model_accepts_valid_tiny_set_and_rejects_invalid_inputs():
     rng = np.random.default_rng(42)
-    # 3 échantillons bien séparés par classe : le k-NN (k=5) retrouve chaque classe.
     x_train = np.zeros((15, config.PIXEL_FEATURE_DIM))
     y_train = np.repeat(np.arange(5, dtype=np.int64), 3)
     for class_index in range(5):
@@ -132,7 +123,7 @@ def test_train_model_accepts_valid_tiny_set_and_rejects_invalid_inputs():
     with pytest.raises(train.TrainingError):
         train.train_model("M1", x_train[:, :100], y_train)
     with pytest.raises(train.TrainingError):
-        train.train_model("M1", x_train[:12], y_train[:12])  # classe manquante
+        train.train_model("M1", x_train[:12], y_train[:12])
     bad = x_train.copy()
     bad[0, 0] = np.nan
     with pytest.raises(train.TrainingError, match="non finies"):
@@ -143,9 +134,6 @@ def test_train_model_accepts_valid_tiny_set_and_rejects_invalid_inputs():
         train.train_model("M9", x_train, y_train)
 
 
-# ---------------------------------------------------------------------------
-# Entraînement des quatre modèles et sauvegarde
-# ---------------------------------------------------------------------------
 def test_train_all_models_saves_all_models_final_model_and_metadata(trained_workspace):
     models_dir = trained_workspace["models_dir"]
     results = trained_workspace["results"]
@@ -234,8 +222,6 @@ def test_training_is_strictly_independent_of_test_participant_labels(trained_wor
     baseline_dir = tmp_path / "models_baseline"
     shutil.copytree(trained_workspace["models_dir"], baseline_dir)
 
-    # On modifie uniquement les labels des échantillons du participant de test
-    # (permutation cyclique qui conserve les 5 classes dans le test).
     y_permuted = bundle.y.copy()
     test_mask = bundle.participants == "participant_03"
     y_permuted[test_mask] = (y_permuted[test_mask] + 1) % len(config.CLASSES)
@@ -254,16 +240,12 @@ def test_training_is_strictly_independent_of_test_participant_labels(trained_wor
     permuted_predictions = _predict_all_models(permuted_dir, bundle)
     for model_id in config.MODEL_IDS:
         assert np.array_equal(baseline_predictions[model_id], permuted_predictions[model_id])
-    # Vérification directe que les modèles n'ont vu que 20 échantillons d'entraînement
     m1, _ = train.load_model_with_metadata(*config.model_paths("M1", permuted_dir))
     assert m1._fit_X.shape[0] == 20
     m4, _ = train.load_model_with_metadata(*config.model_paths("M4", permuted_dir))
     assert int(np.sum(m4.n_support_)) <= 20
 
 
-# ---------------------------------------------------------------------------
-# Chargement, erreurs et cache de caractéristiques
-# ---------------------------------------------------------------------------
 def test_load_model_with_metadata_reports_clear_errors(trained_workspace, tmp_path):
     models_dir = trained_workspace["models_dir"]
     with pytest.raises(train.TrainingError, match="introuvable"):
@@ -311,7 +293,6 @@ def test_load_or_build_feature_bundle_uses_verified_cache(synthetic_dataset, tmp
     assert np.array_equal(second_bundle.X_pixels, first_bundle.X_pixels)
     assert second_bundle.dataset_fingerprint == first_bundle.dataset_fingerprint
 
-    # Le dataset change -> le cache doit être reconstruit (empreinte différente).
     changed_file = synthetic_dataset / "participant_02" / "open_hand" / "s01_0001.png"
     cv2.imwrite(str(changed_file), synthetic_silhouette(3, variant=4, participant_index=1))
     third_bundle, third_origin = train.load_or_build_feature_bundle(synthetic_dataset, features_dir)

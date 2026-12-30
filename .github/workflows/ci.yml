@@ -19,7 +19,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
-      # Aucun suivi externe, aucune caméra, aucun secret en CI.
       COMET_DISABLED: "true"
       OPIK_DISABLED: "true"
       HAND_GESTURE_RUN_WEBCAM: "0"

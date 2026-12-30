@@ -1,18 +1,3 @@
-"""Lecture de la configuration de suivi depuis l'environnement et ``.env``.
-
-Variables Comet ML :
-    ``COMET_API_KEY``, ``COMET_PROJECT_NAME``, ``COMET_WORKSPACE``,
-    ``COMET_DISABLED``, ainsi que les options locales ``COMET_OFFLINE`` et
-    ``COMET_OFFLINE_DIRECTORY``.
-
-Variables Opik :
-    ``OPIK_API_KEY``, ``OPIK_PROJECT_NAME``, ``OPIK_WORKSPACE``,
-    ``OPIK_DISABLED``.
-
-Aucun secret n'est jamais écrit par ce module. Le fichier ``.env`` est ignoré
-par Git et n'est chargé que s'il existe.
-"""
-
 from __future__ import annotations
 
 import os
@@ -28,7 +13,7 @@ _DOTENV_LOADED = False
 
 
 def _ensure_dotenv_loaded() -> None:
-    """Charge ``.env`` une seule fois si ``python-dotenv`` est disponible."""
+
     global _DOTENV_LOADED
     if _DOTENV_LOADED:
         return
@@ -46,7 +31,7 @@ def _ensure_dotenv_loaded() -> None:
 
 
 def parse_bool(value: str | None, *, default: bool = False) -> bool:
-    """Interprète une variable d'environnement booléenne de façon tolérante."""
+
     if value is None:
         return default
     normalized = value.strip().lower()
@@ -74,8 +59,6 @@ def _resolve_env(env: Mapping[str, str] | None) -> Mapping[str, str]:
 
 @dataclass(frozen=True)
 class CometSettings:
-    """Paramètres résolus pour Comet ML."""
-
     api_key: str | None = field(default=None, repr=False)
     project_name: str = DEFAULT_PROJECT_NAME
     workspace: str | None = None
@@ -85,7 +68,7 @@ class CometSettings:
 
     @property
     def mode(self) -> str:
-        """Mode effectif : ``disabled``, ``offline`` ou ``online``."""
+
         if self.disabled:
             return "disabled"
         if self.offline:
@@ -97,8 +80,6 @@ class CometSettings:
 
 @dataclass(frozen=True)
 class OpikSettings:
-    """Paramètres résolus pour Opik."""
-
     api_key: str | None = field(default=None, repr=False)
     project_name: str = DEFAULT_PROJECT_NAME
     workspace: str | None = None
@@ -106,17 +87,17 @@ class OpikSettings:
 
     @property
     def enabled(self) -> bool:
-        """Vrai uniquement si Opik n'est pas désactivé et qu'une clé existe."""
+
         return not self.disabled and bool(self.api_key)
 
     @property
     def mode(self) -> str:
-        """Mode effectif : ``online`` ou ``disabled``."""
+
         return "online" if self.enabled else "disabled"
 
 
 def get_comet_settings(env: Mapping[str, str] | None = None) -> CometSettings:
-    """Construit les paramètres Comet ML à partir de l'environnement fourni."""
+
     source = _resolve_env(env)
     return CometSettings(
         api_key=_get_clean(source, "COMET_API_KEY"),
@@ -129,7 +110,7 @@ def get_comet_settings(env: Mapping[str, str] | None = None) -> CometSettings:
 
 
 def get_opik_settings(env: Mapping[str, str] | None = None) -> OpikSettings:
-    """Construit les paramètres Opik à partir de l'environnement fourni."""
+
     source = _resolve_env(env)
     return OpikSettings(
         api_key=_get_clean(source, "OPIK_API_KEY"),

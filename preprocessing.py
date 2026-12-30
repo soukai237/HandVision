@@ -1,18 +1,3 @@
-"""Chaîne classique de prétraitement, segmentation et normalisation de la main.
-
-Pipeline implémenté (OpenCV + NumPy uniquement) :
-
-    image BGR -> ROI (slicing NumPy) -> niveaux de gris -> flou gaussien
-    -> différence absolue avec l'arrière-plan calibré -> seuillage binaire
-    -> ouverture morphologique -> fermeture morphologique
-    -> contours externes -> plus grand contour retenu (seuil d'aire)
-    -> coupe de l'avant-bras au poignet (orientation libre)
-    -> silhouette binaire centrée 64 x 64 (rapport d'aspect conservé)
-
-Toutes les fonctions sont déterministes et n'utilisent aucune méthode
-d'apprentissage profond ni détecteur préentraîné.
-"""
-
 from __future__ import annotations
 
 import os
@@ -58,17 +43,15 @@ def _segmentation_trace_output(result: SegmentationResult, *args: object, **kwar
 
 
 class PreprocessingError(RuntimeError):
-    """Erreur liée à la chaîne de prétraitement ou de segmentation."""
+    pass
 
 
 class CameraError(PreprocessingError):
-    """Erreur d'ouverture ou de lecture de la webcam."""
+    pass
 
 
 @dataclass
 class ContourExtraction:
-    """Résultat de l'extraction du plus grand contour externe."""
-
     contour_mask: np.ndarray
     largest_contour: np.ndarray | None
     bbox: tuple[int, int, int, int] | None
@@ -78,8 +61,6 @@ class ContourExtraction:
 
 @dataclass
 class SegmentationResult:
-    """Toutes les étapes intermédiaires produites pour une image ROI."""
-
     roi_bgr: np.ndarray
     preprocessed_gray: np.ndarray
     difference: np.ndarray
@@ -99,9 +80,6 @@ class SegmentationResult:
     forearm_removed: bool = False
 
 
-# ---------------------------------------------------------------------------
-# Validation et utilitaires
-# ---------------------------------------------------------------------------
 def _validate_odd_kernel(kernel_size: int, name: str) -> int:
     if isinstance(kernel_size, bool) or not isinstance(kernel_size, (int, np.integer)):
         raise PreprocessingError(f"{name} doit être un entier impair positif.")
@@ -131,23 +109,16 @@ def _validate_binary_mask(mask: np.ndarray, name: str = "masque") -> np.ndarray:
 
 
 def _gray_to_bgr(image: np.ndarray) -> np.ndarray:
-    """Convertit une image 2D (uint8) en 3 canaux pour l'affichage."""
+
     return cv2.cvtColor(image, cv2.COLOR_GRAY2BGR)
 
 
-# ---------------------------------------------------------------------------
-# Acquisition webcam
-# ---------------------------------------------------------------------------
 def open_camera(
     camera_index: int = config.CAMERA_INDEX,
     width: int = config.FRAME_WIDTH,
     height: int = config.FRAME_HEIGHT,
 ) -> cv2.VideoCapture:
-    """Ouvre la webcam et configure sa résolution cible.
 
-    Sous Windows, DirectShow est essayé en priorité puis le backend par défaut.
-    Une ``CameraError`` explicite est levée si aucune caméra ne s'ouvre.
-    """
     if isinstance(camera_index, bool) or not isinstance(camera_index, (int, np.integer)) or camera_index < 0:
         raise CameraError(f"Indice de caméra invalide : {camera_index!r}.")
 
@@ -176,7 +147,7 @@ def open_camera(
 def resize_frame_to_expected(
     frame: np.ndarray, width: int = config.FRAME_WIDTH, height: int = config.FRAME_HEIGHT
 ) -> np.ndarray:
-    """Ramène une image webcam à la résolution de référence 640 x 480."""
+
     if not isinstance(frame, np.ndarray) or frame.size == 0:
         raise CameraError("Image webcam vide ou invalide.")
     if frame.ndim == 2:
@@ -193,7 +164,7 @@ def read_camera_frame(
     width: int = config.FRAME_WIDTH,
     height: int = config.FRAME_HEIGHT,
 ) -> np.ndarray:
-    """Lit une frame webcam, vérifie son acquisition et la met au format 640 x 480."""
+
     if capture is None or not capture.isOpened():
         raise CameraError("La webcam n'est pas ouverte.")
     ok, frame = capture.read()
@@ -202,14 +173,8 @@ def read_camera_frame(
     return resize_frame_to_expected(frame, width, height)
 
 
-# ---------------------------------------------------------------------------
-# ROI et prétraitement
-# ---------------------------------------------------------------------------
 def extract_roi(frame: np.ndarray, roi: tuple[int, int, int, int] = config.ROI) -> np.ndarray:
-    """Extrait la ROI par slicing NumPy, sans aucune annotation préalable.
 
-    Retourne une vue ``frame[y1:y2, x1:x2]`` de forme (hauteur, largeur, 3).
-    """
     if not isinstance(frame, np.ndarray) or frame.ndim != 3 or frame.shape[2] != 3:
         raise PreprocessingError("L'image d'entrée doit être une image BGR à 3 canaux.")
     x, y, w, h = _validate_roi(roi)
@@ -226,7 +191,7 @@ def draw_roi(
     color: tuple[int, int, int] = (0, 220, 0),
     thickness: int = 2,
 ) -> np.ndarray:
-    """Retourne une copie de l'image avec le rectangle de la ROI dessiné."""
+
     if not isinstance(frame, np.ndarray) or frame.ndim != 3:
         raise PreprocessingError("L'image doit être une image couleur.")
     x, y, w, h = _validate_roi(roi)
@@ -239,11 +204,7 @@ def draw_roi(
 
 
 def preprocess_gray_roi(roi_bgr: np.ndarray, blur_kernel: int = config.GAUSSIAN_KERNEL) -> np.ndarray:
-    """Convertit la ROI en niveaux de gris puis applique un flou gaussien.
 
-    La même fonction est utilisée pour la calibration de l'arrière-plan et
-    pour chaque nouvelle frame (exigence d'identité du prétraitement).
-    """
     size = _validate_odd_kernel(blur_kernel, "Le noyau gaussien")
     if not isinstance(roi_bgr, np.ndarray) or roi_bgr.ndim != 3 or roi_bgr.shape[2] != 3:
         raise PreprocessingError("La ROI doit être une image BGR à 3 canaux.")
@@ -256,23 +217,15 @@ def preprocess_gray_roi(roi_bgr: np.ndarray, blur_kernel: int = config.GAUSSIAN_
 
 
 def calibrate_background(roi_bgr: np.ndarray, blur_kernel: int = config.GAUSSIAN_KERNEL) -> np.ndarray:
-    """Calibre l'arrière-plan à partir d'une ROI vide (niveaux de gris + flou).
 
-    La touche ``b`` de l'application appelle cette fonction après retrait de la
-    main. Aucune segmentation n'est réalisée avant la disponibilité de cet
-    arrière-plan.
-    """
     try:
         return preprocess_gray_roi(roi_bgr, blur_kernel).copy()
     except PreprocessingError as exc:
         raise PreprocessingError(f"Calibration de l'arrière-plan impossible : {exc}") from exc
 
 
-# ---------------------------------------------------------------------------
-# Segmentation et extraction du contour
-# ---------------------------------------------------------------------------
 def compute_difference(current_preprocessed: np.ndarray, background_preprocessed: np.ndarray) -> np.ndarray:
-    """Calcule la différence absolue entre la ROI prétraitée et l'arrière-plan."""
+
     if not isinstance(current_preprocessed, np.ndarray) or not isinstance(background_preprocessed, np.ndarray):
         raise PreprocessingError("Les images prétraitées doivent être des tableaux NumPy.")
     if current_preprocessed.ndim != 2 or background_preprocessed.ndim != 2:
@@ -290,7 +243,7 @@ def compute_difference(current_preprocessed: np.ndarray, background_preprocessed
 
 
 def threshold_difference(difference: np.ndarray, threshold: int | float = config.THRESHOLD) -> np.ndarray:
-    """Seuille la différence : 255 si différence > seuil, 0 sinon."""
+
     if not isinstance(difference, np.ndarray) or difference.ndim != 2 or difference.size == 0:
         raise PreprocessingError("L'image de différence doit être une image 2D non vide.")
     if isinstance(threshold, bool) or not isinstance(threshold, (int, float, np.integer, np.floating)):
@@ -303,7 +256,7 @@ def threshold_difference(difference: np.ndarray, threshold: int | float = config
 
 
 def clean_mask(mask_binary: np.ndarray, kernel_size: int = config.MORPH_KERNEL) -> np.ndarray:
-    """Nettoie le masque binaire : ouverture (bruit) puis fermeture (trous)."""
+
     mask = _validate_binary_mask(mask_binary, "Le masque binaire")
     if mask.size == 0:
         raise PreprocessingError("Le masque binaire est vide.")
@@ -315,11 +268,7 @@ def clean_mask(mask_binary: np.ndarray, kernel_size: int = config.MORPH_KERNEL) 
 
 
 def extract_hand_contour(mask_clean: np.ndarray, min_area: float = config.MIN_CONTOUR_AREA) -> ContourExtraction:
-    """Sélectionne le plus grand contour externe si son aire dépasse ``min_area``.
 
-    Le masque retourné ne contient que ce contour (les autres régions sont
-    exclues). Sans contour suffisant, aucune main n'est détectée.
-    """
     mask = _validate_binary_mask(mask_clean, "Le masque nettoyé")
     if mask.size == 0:
         raise PreprocessingError("Le masque nettoyé est vide.")
@@ -349,25 +298,10 @@ def remove_forearm(
     margin: int = config.CLIP_MARGIN_PX,
     wrist_factor: float = config.WRIST_CUT_FACTOR,
 ) -> tuple[np.ndarray, int, int, float, bool]:
-    """Coupe l'avant-bras au poignet, quelle que soit l'orientation du bras.
 
-    Principe :
-      1. le périmètre de la ROI est parcouru en boucle ; on compte les zones de
-         contact continues avec le masque ;
-      2. une seule zone de contact = le bras qui entre : on peut couper ;
-         deux zones ou plus = main réellement coupée : aucune coupe ;
-      3. le centre de la paume est le maximum de la transformée de distance,
-         son rayon donne l'échelle (indépendante de la distance à la caméra) ;
-      4. le masque est coupé par une droite perpendiculaire à la direction du
-         bras, à ``wrist_factor`` x rayon derrière le centre de la paume.
-
-    Retourne ``(masque, nb_zones_contact, longueur_contact_px, rayon_paume,
-    coupe_appliquee)``.
-    """
     binary = mask > 0
     m = max(0, int(margin))
 
-    # Périmètre parcouru en boucle : haut, droite, bas (inversé), gauche (inversé)
     top = binary[: m + 1, :].any(axis=0)
     right = binary[:, -(m + 1) :].any(axis=1)
     bottom = binary[-(m + 1) :, :].any(axis=0)[::-1]
@@ -379,7 +313,6 @@ def remove_forearm(
         return mask, 0, 0, 0.0, False
     runs = 1 if ring.all() else int(np.count_nonzero(ring & ~np.roll(ring, 1)))
 
-    # Centre de la paume : plus grand cercle inscrit (bordure ROI traitée comme fond)
     padded = cv2.copyMakeBorder(mask, 1, 1, 1, 1, cv2.BORDER_CONSTANT, value=0)
     dist = cv2.distanceTransform(padded, cv2.DIST_L2, 5)
     _, radius, _, (px, py) = cv2.minMaxLoc(dist)
@@ -387,7 +320,6 @@ def remove_forearm(
     if runs != 1 or radius <= 0:
         return mask, runs, contact, float(radius), False
 
-    # Direction du bras : du centre de la paume vers le point d'entrée
     band = np.zeros_like(binary)
     band[: m + 1, :] = True
     band[-(m + 1) :, :] = True
@@ -408,12 +340,7 @@ def remove_forearm(
 
 
 def normalize_silhouette(silhouette: np.ndarray, output_size: int = config.IMAGE_SIZE) -> np.ndarray:
-    """Centre la silhouette sur un fond noir ``output_size`` x ``output_size``.
 
-    Le rapport largeur/hauteur est conservé (``INTER_NEAREST`` pour rester
-    binaire). Exemple : 120 x 200 -> 38 x 64, complété par 13 pixels noirs de
-    chaque côté pour une sortie 64 x 64.
-    """
     mask = _validate_binary_mask(silhouette, "La silhouette")
     if mask.size == 0:
         raise PreprocessingError("La silhouette est vide.")
@@ -442,9 +369,6 @@ def normalize_silhouette(silhouette: np.ndarray, output_size: int = config.IMAGE
     return centered
 
 
-# ---------------------------------------------------------------------------
-# Pipeline complet pour une ROI / une frame
-# ---------------------------------------------------------------------------
 @opik_tracker.traced(
     "preprocessing.process_roi",
     metadata_fn=_process_roi_trace_metadata,
@@ -461,12 +385,7 @@ def process_roi(
     output_size: int = config.IMAGE_SIZE,
     roi_origin: tuple[int, int] = (0, 0),
 ) -> SegmentationResult:
-    """Applique toute la chaîne de segmentation et de normalisation à une ROI.
 
-    ``background`` est l'arrière-plan prétraité retourné par
-    :func:`calibrate_background`. Une ``PreprocessingError`` est levée si
-    l'arrière-plan n'est pas calibré ou si ses dimensions diffèrent.
-    """
     if background is None:
         raise PreprocessingError("Arrière-plan non calibré : appuyez sur 'b' après avoir retiré la main de la ROI.")
     current_gray = preprocess_gray_roi(roi_bgr, blur_kernel)
@@ -482,7 +401,6 @@ def process_roi(
     mask_after = clean_mask(mask_before, morph_kernel)
     extraction = extract_hand_contour(mask_after, min_area)
 
-    # Coupe de l'avant-bras au poignet (orientation libre du bras)
     border_runs, border_contact, palm_radius, forearm_removed = 0, 0, 0.0, False
     if extraction.hand_detected:
         cut_mask, border_runs, border_contact, palm_radius, forearm_removed = remove_forearm(extraction.contour_mask)
@@ -524,10 +442,10 @@ def process_frame(
     roi: tuple[int, int, int, int] = config.ROI,
     **kwargs: object,
 ) -> SegmentationResult:
-    """Extrait la ROI d'une frame 640 x 480 puis applique :func:`process_roi`."""
+
     roi_bgr = extract_roi(frame, roi)
     x, y, _, _ = _validate_roi(roi)
-    return process_roi(roi_bgr, background, roi_origin=(x, y), **kwargs)  # type: ignore[arg-type]
+    return process_roi(roi_bgr, background, roi_origin=(x, y), **kwargs)
 
 
 def draw_result_on_frame(
@@ -537,7 +455,7 @@ def draw_result_on_frame(
     roi_color: tuple[int, int, int] = (0, 220, 0),
     contour_color: tuple[int, int, int] = (0, 255, 255),
 ) -> np.ndarray:
-    """Retourne une copie de la frame avec ROI, contour retenu et rectangle englobant."""
+
     annotated = draw_roi(frame, roi=roi, color=roi_color)
     origin_x, origin_y = result.roi_origin
     if result.largest_contour is not None:
@@ -555,16 +473,8 @@ def draw_result_on_frame(
     return annotated
 
 
-# ---------------------------------------------------------------------------
-# Contrôle qualité pour la collecte
-# ---------------------------------------------------------------------------
 def validate_segmentation_quality(result: SegmentationResult) -> list[str]:
-    """Retourne la liste des motifs de refus d'une segmentation (vide si valide).
 
-    Critères : main détectée, silhouette 64 x 64 binaire, taux de remplissage
-    plausible, contour (après coupe du poignet) ne touchant pas le bord de la
-    ROI, et largeur d'entrée du bras cohérente avec celle d'un poignet.
-    """
     if not isinstance(result, SegmentationResult):
         return ["resultat de segmentation invalide"]
     if not result.hand_detected or result.largest_contour is None:
@@ -602,11 +512,8 @@ def validate_segmentation_quality(result: SegmentationResult) -> list[str]:
     return reasons
 
 
-# ---------------------------------------------------------------------------
-# Visualisation des étapes (panneau 3 x 2)
-# ---------------------------------------------------------------------------
 def _fit_square_tile(image: np.ndarray, side: int, interpolation: int = cv2.INTER_NEAREST) -> np.ndarray:
-    """Place une image carrée centrée horizontalement dans un corps de tuile."""
+
     resized = cv2.resize(image, (side, side), interpolation=interpolation)
     canvas = np.full((side, side + 24, 3), 18, dtype=np.uint8)
     x_offset = (canvas.shape[1] - side) // 2
@@ -647,11 +554,7 @@ def render_stage_panel(
     tile_size: int = 220,
     columns: int = 3,
 ) -> np.ndarray:
-    """Construit le panneau des étapes : ROI, différence, masques, contour, silhouette.
 
-    ``result=None`` produit un panneau « calibration requise » de mêmes
-    dimensions. Sans main, la dernière tuile affiche « Aucune main ».
-    """
     if tile_size < 100:
         raise PreprocessingError("La taille des tuiles doit être au moins 100 pixels.")
     if columns < 1:

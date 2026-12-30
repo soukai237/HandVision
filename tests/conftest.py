@@ -1,11 +1,3 @@
-"""Fixtures et fabriques synthétiques réservées aux tests unitaires.
-
-IMPORTANT : les images synthétiques créées ici servent uniquement à tester le
-code dans des dossiers temporaires (``tmp_path``). Elles ne constituent jamais
-le dataset réel du projet et ne sont jamais écrites dans ``dataset/``,
-``models/`` ou ``results/``.
-"""
-
 from __future__ import annotations
 
 import sys
@@ -17,31 +9,24 @@ import cv2
 import numpy as np
 import pytest
 
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
-if str(PROJECT_ROOT) not in sys.path:
-    sys.path.insert(0, str(PROJECT_ROOT))
-
-import config  # noqa: E402
-import preprocessing  # noqa: E402
+import config
+import preprocessing
 
 BG_VALUE = 40
 HAND_VALUE = 235
 
 
-# ---------------------------------------------------------------------------
-# Scènes synthétiques ROI / frame pour le pipeline de segmentation
-# ---------------------------------------------------------------------------
 def make_empty_roi(
     width: int = config.ROI_WIDTH,
     height: int = config.ROI_HEIGHT,
     background_value: int = BG_VALUE,
 ) -> np.ndarray:
-    """ROI vide uniforme (arrière-plan synthétique)."""
+
     return np.full((height, width, 3), int(background_value), dtype=np.uint8)
 
 
 def _draw_local_hand(class_name: str) -> np.ndarray:
-    """Dessine une forme de « main » sur un canevas local 160 x 160."""
+
     local = np.zeros((160, 160), dtype=np.uint8)
     if class_name == "fist":
         cv2.ellipse(local, (80, 86), (40, 44), 0, 0, 360, 255, cv2.FILLED)
@@ -75,7 +60,7 @@ def make_hand_roi(
     background_value: int = BG_VALUE,
     hand_value: int = HAND_VALUE,
 ) -> np.ndarray:
-    """ROI BGR contenant une main synthétique claire sur fond sombre."""
+
     local = _draw_local_hand(class_name)
     rad = np.deg2rad(float(angle))
     cos_v, sin_v = float(np.cos(rad)), float(np.sin(rad))
@@ -93,7 +78,7 @@ def make_hand_roi(
 
 
 def make_frame_with_roi(roi_bgr: np.ndarray, frame_value: int = BG_VALUE) -> np.ndarray:
-    """Place une ROI 300 x 300 dans une frame 640 x 480 à la position config.ROI."""
+
     x, y, w, h = config.ROI
     frame = np.full((config.FRAME_HEIGHT, config.FRAME_WIDTH, 3), int(frame_value), dtype=np.uint8)
     if roi_bgr.shape != (h, w, 3):
@@ -102,29 +87,26 @@ def make_frame_with_roi(roi_bgr: np.ndarray, frame_value: int = BG_VALUE) -> np.
     return frame
 
 
-# ---------------------------------------------------------------------------
-# Silhouettes 64 x 64 synthétiques pour tester dataset / caractéristiques / modèles
-# ---------------------------------------------------------------------------
 def synthetic_silhouette(label: int, variant: int = 0, participant_index: int = 0) -> np.ndarray:
-    """Silhouette binaire 64 x 64 synthétique (motif différent par classe et variante)."""
+
     image = np.zeros((config.IMAGE_SIZE, config.IMAGE_SIZE), dtype=np.uint8)
     dx = ((participant_index * 5 + variant * 2) % 7) - 3
     dy = ((variant + participant_index) % 3) - 1
-    if label == 0:  # fist : ovale compact
+    if label == 0:
         axes = (13 + (variant % 2), 15 + (participant_index % 2) + (variant // 2))
         cv2.ellipse(image, (32 + dx, 34 + dy), axes, 0, 0, 360, 255, cv2.FILLED)
-    elif label == 1:  # one_finger
+    elif label == 1:
         cv2.rectangle(image, (22 + dx, 30 + dy), (44 + dx, 56 + dy), 255, cv2.FILLED)
         cv2.rectangle(image, (29 + dx, 6 + dy), (37 + dx, 36 + dy), 255, cv2.FILLED)
-    elif label == 2:  # two_fingers
+    elif label == 2:
         cv2.rectangle(image, (16 + dx, 32 + dy), (48 + dx, 56 + dy), 255, cv2.FILLED)
         cv2.rectangle(image, (20 + dx, 8 + dy), (27 + dx, 38 + dy), 255, cv2.FILLED)
         cv2.rectangle(image, (37 + dx, 8 + dy), (44 + dx, 38 + dy), 255, cv2.FILLED)
-    elif label == 3:  # open_hand
+    elif label == 3:
         cv2.rectangle(image, (16 + dx, 34 + dy), (48 + dx, 56 + dy), 255, cv2.FILLED)
         for x, top in ((10, 18), (20, 10), (30, 6), (40, 10), (48, 18)):
             cv2.rectangle(image, (x + dx, top + dy), (x + 6 + dx, 38 + dy), 255, cv2.FILLED)
-    elif label == 4:  # thumbs_up
+    elif label == 4:
         cv2.rectangle(image, (22 + dx, 22 + dy), (44 + dx, 56 + dy), 255, cv2.FILLED)
         cv2.rectangle(image, (10 + dx, 6 + dy), (22 + dx, 32 + dy), 255, cv2.FILLED)
     else:
@@ -139,7 +121,7 @@ def write_synthetic_dataset(
     participants: Sequence[str] = config.PARTICIPANTS,
     session_cycle: bool = True,
 ) -> Path:
-    """Écrit un mini-dataset synthétique de test (noms sXX_NNNN.png, 64 x 64 binaires)."""
+
     dataset_root = Path(root)
     for participant_index, participant in enumerate(participants):
         for label, class_name in enumerate(config.CLASSES):
@@ -154,12 +136,9 @@ def write_synthetic_dataset(
     return dataset_root
 
 
-# ---------------------------------------------------------------------------
-# Fixtures pytest
-# ---------------------------------------------------------------------------
 @pytest.fixture(autouse=True)
 def disable_external_tracking(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
-    """Isole les tests de Comet ML et Opik : aucun appel réseau accidentel."""
+
     monkeypatch.setenv("COMET_DISABLED", "true")
     monkeypatch.setenv("OPIK_DISABLED", "true")
     monkeypatch.delenv("COMET_API_KEY", raising=False)
@@ -173,7 +152,7 @@ def disable_external_tracking(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]
 
 @pytest.fixture
 def fake_opik(monkeypatch: pytest.MonkeyPatch) -> Iterator[Any]:
-    """Active Opik avec un faux module SDK et retourne ce module de test."""
+
     from tracking_fakes import build_fake_opik_module
 
     module = build_fake_opik_module()
@@ -192,7 +171,7 @@ def fake_opik(monkeypatch: pytest.MonkeyPatch) -> Iterator[Any]:
 
 @pytest.fixture
 def fake_comet(monkeypatch: pytest.MonkeyPatch) -> Iterator[Any]:
-    """Installe un faux module Comet ML sans définir de mode (à la charge du test)."""
+
     from tracking_fakes import build_fake_comet_module
 
     module = build_fake_comet_module()

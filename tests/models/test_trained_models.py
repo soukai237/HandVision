@@ -1,9 +1,4 @@
-"""Tests des modèles réels entraînés, strictement en lecture seule.
 
-Les tests sont ignorés avec un message explicite si les artefacts de production
-(``models/*.joblib`` et ``models/*.json``) ne sont pas présents dans le dépôt.
-Aucun fichier de ``models/``, ``dataset/`` ou ``results/`` n'est jamais modifié.
-"""
 
 from __future__ import annotations
 

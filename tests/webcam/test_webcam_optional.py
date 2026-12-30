@@ -1,22 +1,3 @@
-"""Test matériel webcam optionnel, avec protocole manuel explicite.
-
-Exécution par défaut : IGNORÉ (aucune caméra requise en CI ni pour ``poe test``).
-Pour l'exécuter localement avec une vraie caméra :
-
-    PowerShell :
-        $env:HAND_GESTURE_RUN_WEBCAM = "1"
-        poetry run pytest tests/webcam -m webcam -s
-    Puis suivre les deux invites affichées dans le terminal.
-
-Protocole manuel :
-    1. Éclairage stable, fond uniforme, aucune main dans la ROI 300 x 300.
-    2. Lire l'invite « Étape 1/2 », laisser la ROI vide puis appuyer sur Entrée ;
-       l'arrière-plan est calibré sur l'image capturée.
-    3. Lire l'invite « Étape 2/2 », placer une main ouverte dans la ROI puis
-       appuyer sur Entrée ; le test capture jusqu'à 60 images et vérifie qu'au
-       moins une main est segmentée en silhouette binaire 64 x 64.
-"""
-
 from __future__ import annotations
 
 import os

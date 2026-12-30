@@ -1,5 +1,3 @@
-"""Benchmarks informatifs du pipeline (aucun seuil bloquant)."""
-
 from __future__ import annotations
 
 import math
@@ -19,7 +17,7 @@ pytestmark = pytest.mark.performance
 
 
 def _time_ms(function, iterations: int) -> list[float]:
-    """Exécute ``function`` et retourne les durées en millisecondes."""
+
     durations: list[float] = []
     for _ in range(iterations):
         started = time.perf_counter()
@@ -36,7 +34,6 @@ def _mean_and_median(durations: list[float]) -> tuple[float, float]:
 def test_benchmark_preprocessing_is_informative(capsys):
     background = preprocessing.calibrate_background(make_empty_roi())
     roi = make_hand_roi("open_hand")
-    # Préchargement non mesuré.
     assert preprocessing.process_roi(roi, background).hand_detected is True
 
     def run_once():
@@ -98,7 +95,6 @@ def test_benchmark_final_model_prediction_is_informative(capsys):
         pytest.skip("Modèle final réel absent : benchmark d'inférence non exécuté.")
     estimator, metadata = train.load_model_with_metadata(final_joblib, final_metadata)
     silhouette = synthetic_silhouette(3, variant=0, participant_index=2)
-    # Préchargement non chronométré (caches NumPy / sklearn).
     warmup = train.predict_gesture(estimator, metadata, silhouette)
     assert warmup in config.CLASSES
 
